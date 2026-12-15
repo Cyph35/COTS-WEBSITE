@@ -1,0 +1,18 @@
+@import "tailwindcss";
+@theme {
+  --color-brand: #0f6f66;
+  --color-brand-dark: #0f3b3a;
+  --color-canvas: #f6f7f8;
+  --color-ink: #16212a;
+  --color-muted: #5f6b76;
+  --color-line: #e3e7eb;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+body { background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); font-size: 15px; -webkit-font-smoothing: antialiased; }
+button, a, input, select { min-height: 44px; }
+.card { background: #fff; border: 1px solid var(--color-line); border-radius: 8px; }
+.num { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+#root .leaflet-container { background: #dce8ee; font-family: var(--font-sans); }
+.map-label { font-weight: 600; font-size: 12px; color: var(--color-ink); background: #fff; border: 1px solid var(--color-line); border-radius: 4px; box-shadow: none; }
+.leaflet-control-attribution { font-size: 10px; color: var(--color-muted); }

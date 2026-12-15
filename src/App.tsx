@@ -1,0 +1,35 @@
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AuthProvider, useAuth } from "./auth";
+import Layout from "./Layout";
+import Login from "./pages/Login";
+import Overview from "./pages/pamo/Overview";
+import UploadSurvey from "./pages/pamo/UploadSurvey";
+import SurveyPage from "./pages/SurveyPage";
+import type { Role } from "./data/seed";
+import { useAuth as useRole } from "./auth";
+
+// Volunteers get their own start page later; until then they see a short notice.
+function Home() {
+  return useRole().user?.role === "volunteer" ? <p className="text-muted">Volunteer screens are built in a later step.</p> : <Overview />;
+}
+
+function Private({ children }: { children: React.ReactNode }) {
+  return useAuth().user ? <>{children}</> : <Navigate to="/login" replace />;
+}
+function Allow({ roles, children }: { roles: Role[]; children: React.ReactNode }) {
+  const { user } = useAuth();
+  return user && roles.includes(user.role) ? <>{children}</> : <p className="text-muted">Your role does not have access to this page.</p>;
+}
+export default function App() {
+  return (
+    <AuthProvider><BrowserRouter><Routes>
+      <Route path="/login" element={<Login />} />
+      <Route element={<Private><Layout /></Private>}>
+        <Route path="/" element={<Home />} />
+        <Route path="/upload" element={<Allow roles={["pamo", "analyst"]}><UploadSurvey /></Allow>} />
+        <Route path="/surveys/:id" element={<Allow roles={["pamo", "analyst", "admin"]}><SurveyPage /></Allow>} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes></BrowserRouter></AuthProvider>
+  );
+}

@@ -1,0 +1,37 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { AuthProvider } from "../../auth";
+import { initStore, surveys } from "../../store";
+import UploadSurvey from "./UploadSurvey";
+
+const gpx = `<gpx><trk><trkseg><trkpt lat="5.9" lon="125.1"><time>2026-12-01T01:00:00Z</time></trkpt><trkpt lat="5.9009" lon="125.1"><time>2026-12-01T01:01:00Z</time></trkpt></trkseg></trk></gpx>`;
+
+beforeEach(async () => {
+  localStorage.clear(); await initStore(); localStorage.setItem("cw_user", "pamo1");
+  URL.createObjectURL = () => "blob:x"; URL.revokeObjectURL = () => {};
+});
+const mount = () => render(<AuthProvider><MemoryRouter initialEntries={["/upload"]}><Routes>
+  <Route path="/upload" element={<UploadSurvey />} /><Route path="/surveys/:id" element={<p>saved page</p>} /></Routes></MemoryRouter></AuthProvider>);
+const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+test("shows errors and saves nothing when the form is empty", async () => {
+  mount();
+  fireEvent.click(screen.getByRole("button", { name: /upload and analyze/i }));
+  expect((await screen.findAllByRole("alert")).length).toBeGreaterThan(3);
+  expect(surveys().length).toBe(11);
+});
+
+test("a complete upload with GPX and a preset is saved as tier A, status Uploaded", async () => {
+  mount();
+  type(/survey area/i, "a1"); type(/secchi/i, "8"); type(/horizontal visibility/i, "10"); type(/shallowest/i, "3"); type(/deepest/i, "9"); type(/planned number/i, "20");
+  fireEvent.change(document.querySelector('input[accept*="video"]')!, { target: { files: [new File(["x"], "GH010042.MP4", { type: "video/mp4" })] } });
+  fireEvent.change(document.querySelector('input[accept*=".gpx"]')!, { target: { files: [new File([gpx], "tow.gpx")] } });
+  await screen.findByText(/tow.gpx/);
+  expect(screen.getByText("Tier A · Calibrated")).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText("Reading file…")).toBeNull(), { timeout: 10000 });
+  fireEvent.click(screen.getByRole("button", { name: /upload and analyze/i }));
+  await screen.findByText("saved page");
+  const s = surveys().at(-1)!;
+  expect(s).toMatchObject({ id: "sv12", tier: "A", status: "Uploaded", areaId: "a1" });
+  expect(s.details?.videos[0].name).toBe("GH010042.MP4");
+}, 15000);
