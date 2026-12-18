@@ -35,6 +35,25 @@ export function addSurvey(s: Omit<Survey, "id">): Survey {
   return row;
 }
 
+// Manuscript: only an SBPS analyst sets Approved or Rejected, never on a survey they uploaded or edited in Draft.
+// Rows saved before uploadedBy existed fall back to the reporter's display name.
+export const isOwnSurvey = (s: Survey, u: Pick<User, "username" | "name">) =>
+  (s.uploadedBy ? s.uploadedBy === u.username : s.reporter === u.name) || !!s.editedBy?.includes(u.username);
+export function reviewSurvey(id: string, decision: "Approved" | "Rejected", remarks: string) {
+  if (decision !== "Approved" && decision !== "Rejected") throw new Error("Unknown decision.");
+  const me = users().find((u) => u.username === localStorage.getItem("cw_user") && u.role === "analyst" && u.status === "approved");
+  if (!me) throw new Error("Only an active analyst can approve or reject a survey.");
+  const list = surveys();
+  const s = list.find((x) => x.id === id);
+  if (!s) throw new Error("Survey not found.");
+  if (s.status !== "Pending Review" && s.status !== "Editing") throw new Error(`This survey is not waiting for review (status: ${s.status}).`);
+  if (isOwnSurvey(s, me)) throw new Error("You uploaded or edited this survey, so another analyst must review it.");
+  const r = remarks.trim().slice(0, 500);
+  if (decision === "Rejected" && !r) throw new Error("Give remarks: say why the survey is rejected.");
+  localStorage.setItem(SKEY, JSON.stringify(list.map((x) => (x.id === id ? { ...x, status: decision, review: { by: me.username, at: new Date().toISOString(), decision, remarks: r } } : x))));
+  audit(decision === "Approved" ? "Survey approved" : "Survey rejected", id, r || undefined);
+}
+
 export async function initStore() {
   if (!localStorage.getItem(SKEY)) localStorage.setItem(SKEY, JSON.stringify(SURVEYS));
   if (localStorage.getItem(KEY)) return;

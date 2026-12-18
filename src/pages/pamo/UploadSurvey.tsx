@@ -72,7 +72,7 @@ export default function UploadSurvey() {
     const row = addSurvey({
       areaId: f.areaId, date: f.date, tier: tier.tier, status: analyze ? "Uploaded" : "Created", cots: 0, minutes: Math.round(videos.reduce((s, v) => s + v.durationS, 0) / 60),
       source: f.sourceKind === "sbps" ? "sbps" : f.sourceKind === "trained_volunteer" ? "volunteer" : "public",
-      reporter: f.sourceKind === "sbps" ? user!.name : f.reporter.trim(),
+      reporter: f.sourceKind === "sbps" ? user!.name : f.reporter.trim(), uploadedBy: user!.username,
       details: { presetId: f.positionSource === "gpx" ? f.presetId : undefined, secchiM: Number(f.secchi), visibilityM: Number(f.visibility), depthMin: Number(f.depthMin), depthMax: Number(f.depthMax),
         plannedSections: Number(f.sections), crew, sourceKind: f.sourceKind, positionSource: f.positionSource, pathLengthM: pathLengthM ? Math.round(pathLengthM) : undefined,
         videos: videos.map(({ warn: _w, ...v }) => v), gpx: gpx ?? undefined },

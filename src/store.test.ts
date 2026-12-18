@@ -1,4 +1,4 @@
-import { addSurvey, auditLog, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
+import { addSurvey, auditLog, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
 import { SURVEYS } from "./data/seed";
 import { AIMS_2024 } from "./logic/levels";
 import { validateRegistration } from "./logic/register";
@@ -170,5 +170,58 @@ describe("audit log", () => {
     as("head");
     const s = addSurvey({ ...SURVEYS[0], status: "Created" });
     expect(auditLog().map((e) => [e.user, e.action, e.target])).toEqual([["head", "Survey created", s.id], ["head", "First administrator created", "head"]]);
+  });
+});
+
+describe("survey review", () => {
+  const as = (u: string) => localStorage.setItem("cw_user", u);
+  const pending = () => surveys().find((s) => s.id === "sv08")!;
+  test("analyst approves a Pending Review survey; status, reviewer and log are recorded", () => {
+    as("analyst1");
+    reviewSurvey("sv08", "Approved", "Counts match the frames.");
+    const s = pending();
+    expect(s.status).toBe("Approved");
+    expect(s.review).toMatchObject({ by: "analyst1", decision: "Approved", remarks: "Counts match the frames." });
+    expect(auditLog()[0]).toMatchObject({ user: "analyst1", action: "Survey approved", target: "sv08", details: "Counts match the frames." });
+  });
+  test("reject needs remarks", () => {
+    as("analyst1");
+    expect(() => reviewSurvey("sv08", "Rejected", "  ")).toThrow(/remarks/i);
+    reviewSurvey("sv08", "Rejected", "Video too dark to check.");
+    expect(pending().status).toBe("Rejected");
+    expect(auditLog()[0].action).toBe("Survey rejected");
+  });
+  test("only an active analyst can review", () => {
+    for (const u of ["pamo1", "admin1", "nobody"]) { as(u); expect(() => reviewSurvey("sv08", "Approved", "")).toThrow(/analyst/i); }
+    expect(pending().status).toBe("Pending Review");
+  });
+  test("an analyst cannot review a survey they uploaded or edited", () => {
+    as("analyst1");
+    const own = addSurvey({ ...pending(), uploadedBy: "analyst1" });
+    expect(() => reviewSurvey(own.id, "Approved", "")).toThrow(/uploaded or edited/);
+    const edited = addSurvey({ ...pending(), uploadedBy: "pamo1", editedBy: ["analyst1"] });
+    expect(() => reviewSurvey(edited.id, "Approved", "")).toThrow(/uploaded or edited/);
+  });
+  test("only Pending Review or Editing surveys can be reviewed, once", () => {
+    as("analyst1");
+    expect(() => reviewSurvey("sv01", "Rejected", "x")).toThrow(/not waiting/);
+    reviewSurvey("sv08", "Approved", "");
+    expect(() => reviewSurvey("sv08", "Rejected", "x")).toThrow(/not waiting/);
+    expect(() => reviewSurvey("nope", "Approved", "")).toThrow(/not found/);
+  });
+});
+
+describe("survey review hardening", () => {
+  const as = (u: string) => localStorage.setItem("cw_user", u);
+  test("old rows without uploadedBy fall back to the reporter name", () => {
+    as("analyst1");
+    const old = addSurvey({ ...surveys().find((s) => s.id === "sv08")!, uploadedBy: undefined, reporter: "Analyst (demo)" });
+    expect(() => reviewSurvey(old.id, "Approved", "")).toThrow(/uploaded or edited/);
+  });
+  test("unknown decision is refused and remarks are capped at 500", () => {
+    as("analyst1");
+    expect(() => reviewSurvey("sv08", "Official" as never, "")).toThrow(/decision/i);
+    reviewSurvey("sv08", "Approved", "x".repeat(900));
+    expect(surveys().find((s) => s.id === "sv08")!.review!.remarks).toHaveLength(500);
   });
 });

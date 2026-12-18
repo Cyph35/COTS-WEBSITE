@@ -51,6 +51,9 @@ export const PRESETS: HeightPreset[] = [
 export interface Survey {
   id: string; areaId: string; date: string; tier: Tier; status: SurveyStatus; cots: number;
   areaM2?: number; minutes: number; source: "sbps" | "volunteer" | "public"; reporter: string; details?: SurveyDetails;
+  // Usernames, for the rule that an analyst never reviews a survey they uploaded or edited in Draft.
+  uploadedBy?: string; editedBy?: string[];
+  review?: { by: string; at: string; decision: "Approved" | "Rejected"; remarks: string };
   segments?: number[]; // tier A: COTS in each complete 2,000 m2 tow segment; cots minus their sum = the leftover piece
   pathM?: number; // tier B: path length only (no area, density or level)
 }
@@ -63,7 +66,7 @@ export const SURVEYS: Survey[] = [
   { id: "sv05", areaId: "a3", date: "2026-11-09", tier: "A", status: "Official", cots: 2, areaM2: 20000, segments: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0], minutes: 27, source: "sbps", reporter: "Analyst (demo)" },
   { id: "sv06", areaId: "a3", date: "2026-12-05", tier: "C", status: "Approved", cots: 11, minutes: 14, source: "public", reporter: "Community report (demo)" },
   { id: "sv07", areaId: "a4", date: "2026-11-27", tier: "A", status: "Official", cots: 1, areaM2: 24900, segments: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], minutes: 41, source: "sbps", reporter: "Analyst (demo)" },
-  { id: "sv08", areaId: "a4", date: "2026-12-08", tier: "A", status: "Pending Review", cots: 9, areaM2: 26000, segments: [1, 0, 2, 0, 1, 0, 3, 0, 1, 0, 0, 1, 0], minutes: 40, source: "sbps", reporter: "Analyst (demo)" },
+  { id: "sv08", areaId: "a4", date: "2026-12-08", tier: "A", status: "Pending Review", cots: 9, areaM2: 26000, segments: [1, 0, 2, 0, 1, 0, 3, 0, 1, 0, 0, 1, 0], minutes: 40, source: "sbps", reporter: "PAMO Officer (demo)", uploadedBy: "pamo1" },
   { id: "sv09", areaId: "a5", date: "2026-10-30", tier: "A", status: "Official", cots: 0, areaM2: 22000, segments: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], minutes: 22, source: "sbps", reporter: "Analyst (demo)" },
   { id: "sv10", areaId: "a5", date: "2026-12-07", tier: "B", status: "Pending Review", cots: 2, pathM: 1050, minutes: 17, source: "volunteer", reporter: "Volunteer Diver (demo)" },
   { id: "sv11", areaId: "a6", date: "2026-11-02", tier: "A", status: "Official", cots: 2, areaM2: 6500, segments: [1, 0, 1], minutes: 12, source: "sbps", reporter: "Analyst (demo)" },
