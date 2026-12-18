@@ -8,7 +8,7 @@ test("tier rules", () => {
   expect(expectedTier({ hasGpx: true, hasPreset: false, pathLengthM: 150, source: "sbps" }).tier).toBe("B");
   expect(expectedTier({ hasGpx: false, hasPreset: false, pathLengthM: 150, source: "public" }).tier).toBe("C");
   expect(expectedTier({ hasGpx: false, hasPreset: false, source: "sbps" }).tier).toBe("C");
-  expect(expectedTier({ hasGpx: false, hasPreset: false, pathLengthM: 40, source: "sbps" }).reasons.join()).toMatch(/under 100/);
+  expect(expectedTier({ hasGpx: false, hasPreset: false, pathLengthM: 40, source: "sbps" }).reasons.join()).toMatch(/count and path length only/); // manuscript: tier B has no area or density
 });
 
 const gpx = `<gpx><trk><trkseg>

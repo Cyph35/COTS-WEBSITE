@@ -14,8 +14,8 @@ const SOURCES: { v: SourceKind; l: string }[] = [
   { v: "sbps", l: "SBPS crew" }, { v: "trained_volunteer", l: "Trained volunteer" }, { v: "public", l: "Other volunteer or public report" },
 ];
 const TIER_TEXT = {
-  A: "Official density and outbreak level after an analyst approves it. Counted in the site ranking.",
-  B: "Estimated density with an uncertainty range. Shown as an estimate and not ranked.",
+  A: "Density, infestation level and removal priority rank after an analyst approves it.",
+  B: "Count and path length only. No area, density or level, and not ranked.",
   C: "COTS per minute and an early-warning flag only. No density and no level.",
 } as const;
 
@@ -151,7 +151,7 @@ export default function UploadSurvey() {
                   {gpx && <p className="mt-2 flex items-start gap-1.5 text-sm"><CircleCheck size={16} className="mt-0.5 text-brand" aria-hidden /><span><b>{gpx.name}</b><br /><span className="text-muted">{gpx.points} points · {Math.round(gpx.distanceM).toLocaleString()} m</span></span></p>}
                   {gpxErr && <p role="alert" className="mt-2 text-xs text-red-700">{gpxErr}</p>}
                 </div>
-                <Field label="Camera height preset" hint={preset ? `Swath ${preset.swathM} m, cable layback ${preset.laybackM} m.` : "No preset: the area is estimated, not calibrated."}>
+                <Field label="Camera height preset" hint={preset ? `Swath ${preset.swathM} m, cable layback ${preset.laybackM} m.` : "No preset: count and path length only, no area."}>
                   <select className={inputCls} value={f.presetId} onChange={set("presetId")}><option value="">No preset</option>{PRESETS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
               </div>
             )}

@@ -34,7 +34,7 @@ export default function LevelMap({ stats }: { stats: AreaStat[] }) {
     const showNames = () => marks.forEach((m) => (map.getZoom() >= 10 ? m.openTooltip() : m.closeTooltip()));
     stats.forEach((s) => {
       const key = s.level ?? "none_data";
-      const m = L.circleMarker([s.area.lat, s.area.lng], { radius: s.level === "confirmed" ? 10 : 8, color: "#fff", weight: 2, fillColor: LEVEL_COLOR[key], fillOpacity: 1 }).addTo(map);
+      const m = L.circleMarker([s.area.lat, s.area.lng], { radius: s.level === "severe" || s.level === "established" ? 10 : 8, color: "#fff", weight: 2, fillColor: LEVEL_COLOR[key], fillOpacity: 1 }).addTo(map);
       marks.push(m);
       m.bindTooltip(s.area.name, { direction: "right", offset: [10, 0], className: "map-label" });
       const label = s.level ? LEVELS[s.level].label : "No official level yet";

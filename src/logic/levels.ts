@@ -1,18 +1,28 @@
-// Thresholds: Dumas et al. 2020, 15 and 100 per ha = 0.15 and 1.00 per 100 m2 (team conversion, ADR pending).
-export type LevelKey = "none" | "non" | "potential" | "confirmed";
-export const MIN_AREA_M2 = 2000;
-export const MIN_SITES_FOR_RANK = 5;
+// Infestation screening level and removal priority rank: manuscript Sections 3.5.2 and 3.5.3, Table 14.
+// Every number is a setting (Settings page later); a level result keeps the name of the set it used.
+export interface ThresholdSet {
+  name: string;
+  limits: [number, number, number]; // COTS per tow: upper limits of No Outbreak, Potential and Established
+  segmentM2: number; // one tow segment = 20 sections of 100 m2
+  minAreaM2: number; // complete segments needed before a level is shown
+  minSites: number; // sites needed for a rank
+  periodDays: number | null; // comparison period, set by SBPS-PAMO; null = all approved surveys
+}
+export const AIMS_2024: ThresholdSet = { name: "AIMS 2024", limits: [0.1, 0.22, 1], segmentM2: 2000, minAreaM2: 20000, minSites: 5, periodDays: null };
 
-export function levelOf(densityPer100m2: number, areaM2: number): LevelKey | "too_small" {
-  if (areaM2 < MIN_AREA_M2) return "too_small";
-  if (densityPer100m2 <= 0) return "none";
-  if (densityPer100m2 < 0.15) return "non";
-  if (densityPer100m2 <= 1.0) return "potential";
-  return "confirmed";
+export type LevelKey = "none" | "no" | "potential" | "established" | "severe";
+export type LevelResult = LevelKey | "density_only";
+
+/** T = N / K, the mean COTS per complete tow segment. Bands exclude the lower limit and include the upper one. */
+export function levelOf(N: number, K: number, set = AIMS_2024): LevelResult {
+  if (K * set.segmentM2 < set.minAreaM2) return "density_only";
+  const T = N / K, [a, b, c] = set.limits;
+  return T <= 0 ? "none" : T <= a ? "no" : T <= b ? "potential" : T <= c ? "established" : "severe";
 }
 
-/** Percentile rank of value among all (share of sites with a lower density). null if fewer than 5 sites. */
-export function percentileRank(value: number, all: number[]): number | null {
-  if (all.length < MIN_SITES_FOR_RANK) return null;
-  return Math.round((all.filter((v) => v < value).length / all.length) * 100);
+/** Percentile rank P = (B + 0.5E) / n x 100; E counts the site itself. null when fewer sites than the minimum. */
+export function percentileRank(value: number, all: number[], set = AIMS_2024): number | null {
+  if (all.length < set.minSites) return null;
+  const B = all.filter((v) => v < value).length, E = all.filter((v) => v === value).length;
+  return ((B + 0.5 * E) / all.length) * 100;
 }

@@ -41,7 +41,7 @@ export default function Surveys() {
                 <td className={td}><Link className="font-medium text-brand underline-offset-2 hover:underline" to={`/surveys/${s.id}`}>{s.id}</Link></td>
                 <td className={td}>{fmt(s.date)}</td><td className={`${td} font-medium`}>{a?.name ?? "–"}</td><td className={td}>{a?.municipality ?? "–"}</td>
                 <td className={td}><TierBadge tier={s.tier} /></td><td className={`${td} num text-right`}>{s.cots}</td>
-                <td className={`${td} num text-right`}>{s.areaM2 ? `${s.areaM2.toLocaleString()} m²` : "–"}</td><td className={td}>{s.status}</td></tr>); })}
+                <td className={`${td} num text-right`}>{s.tier === "A" && s.areaM2 ? `${s.areaM2.toLocaleString()} m²` : "–"}</td><td className={td}>{s.status}</td></tr>); })}
           </tbody>
         </table>
       </section>
