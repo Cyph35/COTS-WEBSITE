@@ -1,8 +1,9 @@
-import { SEED_USERS, SURVEYS, type AccountStatus, type Role, type Survey, type User } from "./data/seed";
+import { AREAS, SEED_USERS, SURVEYS, type AccountStatus, type Role, type Survey, type User } from "./data/seed";
 import { validateRegistration, type RegisterForm } from "./logic/register";
 import { AIMS_2024, validateSet, type ThresholdSet } from "./logic/levels";
 import { demoFrames, recount, validBox, type Box } from "./logic/draft";
 import { surveyReport } from "./logic/report";
+import { buildAreaReport, type AreaReport } from "./logic/areaReport";
 
 // shortcut: browser-only store (localStorage) and client-side SHA-256, because the real backend is a separate project.
 // Upgrade: server API with salted slow hashing (argon2/bcrypt); this file is the only place that touches accounts.
@@ -24,7 +25,7 @@ const audit = (action: string, target: string, details?: string, user = localSto
   try { localStorage.setItem(AKEY, JSON.stringify([...readLog(), { at: new Date().toISOString(), user, action, target, ...(details ? { details } : {}) }])); } catch { /* see above */ }
 };
 export const usernameTaken = (n: string) => users().some((u) => u.username.toLowerCase() === n.trim().toLowerCase());
-export const resetDemo = () => { localStorage.removeItem(AKEY); localStorage.removeItem("cw_settings"); localStorage.removeItem(KEY); localStorage.removeItem("cw_surveys"); localStorage.removeItem("cw_user"); };
+export const resetDemo = () => { localStorage.removeItem(AKEY); localStorage.removeItem(RKEY); localStorage.removeItem("cw_settings"); localStorage.removeItem(KEY); localStorage.removeItem("cw_surveys"); localStorage.removeItem("cw_user"); };
 
 const SKEY = "cw_surveys";
 export const surveys = (): Survey[] => JSON.parse(localStorage.getItem(SKEY) ?? "[]");
@@ -69,6 +70,22 @@ export function generateReports(id: string) {
   const rows = surveyReport(done, surveys().map((x) => (x.id === id ? done : x)), getSettings());
   putSurvey({ ...done, report: { ...done.report!, rows } });
   audit("Reports generated", id, status);
+}
+
+// Area reports (UC-22): snapshots, newest first.
+const RKEY = "cw_area_reports";
+export const areaReports = (): AreaReport[] => { try { const v = JSON.parse(localStorage.getItem(RKEY) ?? "[]"); return Array.isArray(v) ? [...v].reverse() : []; } catch { return []; } };
+export function generateAreaReport(areaId: string, from: string, to: string): AreaReport {
+  const me = users().find((u) => u.username === localStorage.getItem("cw_user") && u.role === "analyst" && u.status === "approved");
+  if (!me) throw new Error("Only an active analyst can export area reports.");
+  const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
+  if (!isDay(from) || !isDay(to) || from > to) throw new Error("Choose a period whose start is on or before its end.");
+  if (!AREAS.some((a) => a.id === areaId)) throw new Error("Unknown area.");
+  const r = buildAreaReport(areaId, from, to, surveys(), getSettings(), me.username);
+  if (!r) throw new Error("This area has no approved survey in that period. Nothing was saved.");
+  localStorage.setItem(RKEY, JSON.stringify([...areaReports().reverse(), r]));
+  audit("Area report generated", areaId, `${from} to ${to}, ${r.evidence.length - 1} surveys`);
+  return r;
 }
 
 // Draft mode (manuscript): PAMO personnel and analysts correct counts only by adding or removing boxes; each edit is logged.

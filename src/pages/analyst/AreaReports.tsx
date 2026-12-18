@@ -1,0 +1,106 @@
+import { useMemo, useState, type FormEvent } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useAuth } from "../../auth";
+import { BRAND } from "../../branding";
+import { AREAS } from "../../data/seed";
+import LevelMap from "../../LevelMap";
+import { areaReportRows, type AreaReport } from "../../logic/areaReport";
+import { csvTable } from "../../logic/report";
+import { areaStats } from "../../logic/siteStats";
+import { areaReports, generateAreaReport, getSettings } from "../../store";
+import { Field, inputCls } from "../../ui";
+
+const btn = "h-9 rounded-md border border-slate-300 px-3 text-sm font-medium hover:bg-slate-50";
+const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const areaName = (id: string) => AREAS.find((a) => a.id === id)?.name ?? id;
+
+function downloadAreaCsv(r: AreaReport) {
+  // BOM so spreadsheet programs read UTF-8 (m²); the link is attached and revoked later for Firefox and Safari.
+  const url = URL.createObjectURL(new Blob(["\uFEFF", csvTable(areaReportRows(r))], { type: "text/csv;charset=utf-8" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: `cots-area-${r.areaId}-${r.from}-${r.to}.csv` });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// Analyst page: choose an area and a period, generate the area report (UC-22), and reopen earlier ones.
+export default function AreaReports() {
+  const nav = useNavigate();
+  const now = new Date();
+  const [f, setF] = useState({ areaId: "", from: `${now.getFullYear()}-01-01`, to: day(now) });
+  const [error, setError] = useState("");
+  const list = areaReports();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!f.areaId) { setError("Choose an area."); return; }
+    try { const r = generateAreaReport(f.areaId, f.from, f.to); nav(`/reports/${r.id}`); }
+    catch (x) { setError((x as Error).message); }
+  };
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div><h1 className="text-xl font-semibold">Area reports</h1>
+        <p className="mt-0.5 text-sm text-muted">One survey area and period, from approved surveys. Tier B and C reports are marked unverified. The format is the team's own proposal.</p></div>
+      <form onSubmit={submit} className="card grid gap-3 p-5 sm:grid-cols-3" noValidate>
+        <Field label="Area"><select className={`${inputCls} h-9`} value={f.areaId} onChange={set("areaId")}>
+          <option value="">Choose an area</option>{AREAS.map((a) => <option key={a.id} value={a.id}>{a.name}, {a.municipality}</option>)}</select></Field>
+        <Field label="From"><input type="date" className={`${inputCls} h-9`} value={f.from} onChange={set("from")} /></Field>
+        <Field label="To"><input type="date" className={`${inputCls} h-9`} value={f.to} onChange={set("to")} /></Field>
+        {error && <p role="alert" className="text-sm text-red-700 sm:col-span-3">{error}</p>}
+        <div className="sm:col-span-3"><button className="h-9 rounded-md bg-brand px-4 text-sm font-semibold text-white">Generate area report</button></div>
+      </form>
+      <section aria-labelledby="past-h" className="space-y-2">
+        <h2 id="past-h" className="font-semibold">Earlier reports</h2>
+        {list.length ? <ul className="card divide-y divide-line">{list.map((r) => (
+          <li key={r.id} className="flex flex-wrap justify-between gap-2 px-5 py-3 text-sm">
+            <Link className="font-medium text-brand underline" to={`/reports/${r.id}`}>{areaName(r.areaId)}, {r.from} to {r.to}</Link>
+            <span className="text-muted">{r.evidence.length - 1} surveys · by {r.by} · {new Date(r.at).toLocaleString()}</span></li>))}</ul>
+          : <p className="text-sm text-muted">No area reports yet.</p>}
+      </section>
+    </div>
+  );
+}
+
+const Pairs = ({ rows, label }: { rows: [string, string][]; label: string }) => (
+  <table className="w-full text-sm" aria-label={label}><tbody className="divide-y divide-line">
+    {rows.map(([k, v]) => <tr key={k}><th scope="row" className="py-1.5 pr-4 text-left font-normal text-muted">{k}</th><td className="py-1.5 font-medium">{v || "–"}</td></tr>)}
+  </tbody></table>
+);
+
+// shortcut: the PDF is the browser's Print > Save as PDF of this page; the backend will render it with ReportLab.
+export function AreaReportView() {
+  const { rid } = useParams();
+  const me = useAuth().user;
+  const r = useMemo(() => areaReports().find((x) => x.id === rid), [rid]);
+  // Drawn from the snapshot, never from today's surveys or settings.
+  const map = useMemo(() => r ? areaStats(AREAS.filter((a) => a.id === r.areaId), [], getSettings()).map((x) => ({ ...x, ...r.site })) : [], [r]);
+  if (!r) return <p>Area report not found. <Link className="text-brand underline" to="/reports">Back to area reports</Link></p>;
+  const preparer = me?.username === r.by ? me.name : r.by;
+  return (
+    <div className="mx-auto max-w-4xl space-y-4 print:max-w-none">
+      <div className="flex flex-wrap gap-2 print:hidden">
+        <button className={btn} onClick={() => window.print()}>Print or save as PDF</button>
+        <button className={btn} onClick={() => downloadAreaCsv(r)}>Download CSV</button>
+        <Link className={`${btn} inline-flex items-center`} to="/reports">Back to area reports</Link>
+      </div>
+      <article className="card space-y-5 p-6 print:border-0 print:p-0 print:shadow-none">
+        <header><p className="text-xs uppercase tracking-wide text-muted">{BRAND.app}</p>
+          <h1 className="text-xl font-semibold">Area report: {r.header[0][1]}</h1></header>
+        <Pairs rows={r.header.slice(1)} label="Report details" />
+        <div className="overflow-hidden rounded-md border border-line print:[&_.leaflet-control-zoom]:hidden print:[print-color-adjust:exact]"><LevelMap stats={map} /></div>
+        <section className="space-y-1"><h2 className="font-semibold">Result</h2><Pairs rows={r.result} label="Result" />
+          <p className="text-xs text-muted">From Official tier A surveys only. The evidence and roll-ups also list approved surveys that are not yet Official or are unverified.</p></section>
+        <section className="space-y-1"><h2 className="font-semibold">Evidence</h2>
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Evidence table"><table className="w-full text-sm">
+            <caption className="sr-only">Surveys in this report</caption>
+            <thead><tr>{r.evidence[0].map((h) => <th key={h} scope="col" className="whitespace-nowrap py-1.5 pr-3 text-left text-xs font-medium text-muted">{h}</th>)}</tr></thead>
+            <tbody className="divide-y divide-line">{r.evidence.slice(1).map((row) => <tr key={row[0]}>{row.map((c, i) => <td key={i} className="whitespace-nowrap py-1.5 pr-3">{c || "–"}</td>)}</tr>)}</tbody>
+          </table></div></section>
+        <section className="space-y-1"><h2 className="font-semibold">Roll-ups</h2><Pairs rows={r.rollups} label="Roll-ups" /></section>
+        <section className="space-y-3"><h2 className="font-semibold">Sign-off</h2>
+          <p className="text-sm">Prepared by {preparer} ({r.by}), SBPS analyst, on {new Date(r.at).toLocaleDateString()}.</p>
+          <div className="grid gap-6 pt-4 text-sm sm:grid-cols-2"><p className="border-t border-slate-400 pt-1">Reviewed by (name and signature)</p><p className="border-t border-slate-400 pt-1">Date</p></div></section>
+        <p className="text-xs text-muted">Levels are density-based indicators from the threshold set shown, for the period shown. Confirming an outbreak and deciding on a response remain with SBPS analysts. Tier B and C reports are approved but unverified and are never ranked.</p>
+      </article>
+    </div>
+  );
+}

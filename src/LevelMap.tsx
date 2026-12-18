@@ -21,7 +21,8 @@ export default function LevelMap({ stats }: { stats: AreaStat[] }) {
     map.createPane("base").style.zIndex = "150"; // keeps the land under the survey dots
     const base = L.canvas({ pane: "base" });
     const pts = stats.map((s) => [s.area.lat, s.area.lng] as L.LatLngTuple);
-    map.fitBounds(L.latLngBounds(pts).pad(0.5));
+    // One area (area report) has zero-size bounds, which fitBounds turns into an infinite zoom.
+    if (pts.length === 1) map.setView(pts[0], 11); else map.fitBounds(L.latLngBounds(pts).pad(0.5));
 
     import("./data/municipalities.json").then((m) => {
       if (dead) return;

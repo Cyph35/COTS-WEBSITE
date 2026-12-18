@@ -1,0 +1,36 @@
+import { SURVEYS, type Survey } from "../data/seed";
+import { AIMS_2024 } from "./levels";
+import { buildAreaReport } from "./areaReport";
+
+const now = new Date(2026, 11, 18, 9, 0);
+const get = (r: [string, string][], k: string) => r.find(([x]) => x === k)?.[1];
+
+test("collects Approved and Official surveys of the area in the period, with level, rank and roll-ups", () => {
+  const r = buildAreaReport("a2", "2026-11-01", "2026-12-31", SURVEYS, AIMS_2024, "analyst1", now)!;
+  expect(r.evidence.slice(1).map((row) => row[0])).toEqual(["sv03", "sv04"]);
+  expect(get(r.header, "Period")).toBe("2026-11-01 to 2026-12-31");
+  expect(get(r.result, "Site level")).toBe("Established Outbreak");
+  expect(get(r.result, "Removal priority rank (%)")).toMatch(/^\d+$/);
+  expect(get(r.rollups, "Surveys")).toBe("2");
+  expect(get(r.rollups, "Tier A / B / C")).toBe("1 / 1 / 0");
+  expect(get(r.rollups, "COTS counted, all reports")).toBe("25");
+  expect(get(r.rollups, "Unverified reports (tier B or C)")).toBe("1");
+});
+
+test("tier B and C rows are marked unverified; position and scale sources shown", () => {
+  const r = buildAreaReport("a2", "2026-11-01", "2026-12-31", SURVEYS, AIMS_2024, "analyst1", now)!;
+  const head = r.evidence[0];
+  const sv04 = r.evidence.find((row) => row[0] === "sv04")!;
+  expect(sv04[head.indexOf("Verification")]).toBe("Unverified (tier B)");
+  expect(sv04[head.indexOf("Scale source")]).toBe("declared path length");
+  const sv03 = r.evidence.find((row) => row[0] === "sv03")!;
+  expect(sv03[head.indexOf("Verification")]).toBe("Official");
+  expect(sv03[head.indexOf("Position source")]).toBe("GPX track");
+});
+
+test("pending, rejected and out-of-period surveys are left out; none left gives null", () => {
+  const extra: Survey = { ...SURVEYS.find((s) => s.id === "sv03")!, id: "sv99", status: "Rejected" };
+  expect(buildAreaReport("a2", "2026-11-01", "2026-12-31", [...SURVEYS, extra], AIMS_2024, "analyst1", now)!.evidence.map((r) => r[0])).not.toContain("sv99");
+  expect(buildAreaReport("a2", "2025-01-01", "2025-12-31", SURVEYS, AIMS_2024, "analyst1", now)).toBeNull();
+  expect(buildAreaReport("a4", "2026-12-01", "2026-12-31", SURVEYS, AIMS_2024, "analyst1", now)).toBeNull(); // sv08 is only Pending Review
+});

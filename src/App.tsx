@@ -11,6 +11,7 @@ import UploadSurvey from "./pages/pamo/UploadSurvey";
 import SurveyPage from "./pages/SurveyPage";
 import DraftPage from "./pages/DraftPage";
 import ReportPage from "./pages/ReportPage";
+import AreaReports, { AreaReportView } from "./pages/analyst/AreaReports";
 import Surveys from "./pages/Surveys";
 import Accounts from "./pages/admin/Accounts";
 import Settings from "./pages/analyst/Settings";
@@ -53,6 +54,8 @@ export default function App() {
         <Route path="/settings" element={<Allow roles={["analyst"]}><Settings /></Allow>} />
         <Route path="/audit" element={<Allow roles={["admin"]}><AuditLog /></Allow>} />
         <Route path="/accounts" element={<Allow roles={["admin"]}><Accounts /></Allow>} />
+        <Route path="/reports" element={<Allow roles={["analyst"]}><AreaReports /></Allow>} />
+        <Route path="/reports/:rid" element={<Allow roles={["analyst"]}><AreaReportView /></Allow>} />
         <Route path="/surveys/:id/report" element={<Allow roles={["pamo", "analyst", "admin"]}><ReportPage /></Allow>} />
         <Route path="/surveys/:id/draft" element={<Allow roles={["pamo", "analyst"]}><DraftPage /></Allow>} />
         <Route path="/surveys/:id" element={<Allow roles={["pamo", "analyst", "admin"]}><SurveyPage /></Allow>} />

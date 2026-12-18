@@ -1,4 +1,4 @@
-import { addSurvey, auditLog, editBox, generateReports, resetPassword, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
+import { addSurvey, areaReports, auditLog, editBox, generateAreaReport, generateReports, resetPassword, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
 import { SURVEYS } from "./data/seed";
 import { AIMS_2024 } from "./logic/levels";
 import { validateRegistration } from "./logic/register";
@@ -338,4 +338,27 @@ test("a generated report is a snapshot: later settings changes do not alter it",
   saveSettings({ ...getSettings(), name: "Stricter set", limits: [0.05, 0.1, 0.5] });
   expect(surveys().find((s) => s.id === "sv08")!.report!.rows).toEqual(before);
   expect(before.find(([k]) => k === "Threshold set")![1]).toBe(AIMS_2024.name);
+});
+
+describe("area report", () => {
+  const as = (u: string) => localStorage.setItem("cw_user", u);
+  test("analyst generates and saves a snapshot, logged", () => {
+    as("analyst1");
+    const r = generateAreaReport("a2", "2026-11-01", "2026-12-31");
+    expect(areaReports()[0].id).toBe(r.id);
+    expect(auditLog()[0]).toMatchObject({ user: "analyst1", action: "Area report generated", target: "a2", details: "2026-11-01 to 2026-12-31, 2 surveys" });
+  });
+  test("only an active analyst; valid period; nothing saved when the area has no approved survey", () => {
+    as("pamo1");
+    expect(() => generateAreaReport("a2", "2026-11-01", "2026-12-31")).toThrow(/analyst/);
+    as("analyst1");
+    expect(() => generateAreaReport("a2", "2026-12-31", "2026-11-01")).toThrow(/period/i);
+    expect(() => generateAreaReport("zz", "2026-11-01", "2026-12-31")).toThrow(/area/i);
+    expect(() => generateAreaReport("a2", "2025-01-01", "2025-12-31")).toThrow(/no approved survey/i);
+    expect(areaReports()).toHaveLength(0);
+  });
+});
+test("area report refuses impossible dates", () => {
+  localStorage.setItem("cw_user", "analyst1");
+  expect(() => generateAreaReport("a2", "2026-11-01", "2026-13-45")).toThrow(/period/i);
 });

@@ -33,4 +33,5 @@ const cell = (v: string) => {
   const safe = /^[=+\-@\t\r]/.test(v) && !/^-?\d+(\.\d+)?$/.test(v) ? `'${v}` : v;
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
-export const toCsv = (rows: [string, string][]) => `${rows.map(([k]) => cell(k)).join(",")}\r\n${rows.map(([, v]) => cell(v)).join(",")}\r\n`;
+export const csvTable = (rows: string[][]) => rows.map((r) => r.map(cell).join(",") + "\r\n").join("");
+export const toCsv = (rows: [string, string][]) => csvTable([rows.map(([k]) => k), rows.map(([, v]) => v)]);
