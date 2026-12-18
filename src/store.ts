@@ -1,5 +1,6 @@
 import { SEED_USERS, SURVEYS, type AccountStatus, type Role, type Survey, type User } from "./data/seed";
 import { validateRegistration, type RegisterForm } from "./logic/register";
+import { AIMS_2024, validateSet, type ThresholdSet } from "./logic/levels";
 
 // shortcut: browser-only store (localStorage) and client-side SHA-256, because the real backend is a separate project.
 // Upgrade: server API with salted slow hashing (argon2/bcrypt); this file is the only place that touches accounts.
@@ -10,7 +11,7 @@ const sha256 = async (t: string) =>
 export const users = (): User[] => JSON.parse(localStorage.getItem(KEY) ?? "[]");
 const save = (u: User[]) => localStorage.setItem(KEY, JSON.stringify(u));
 export const usernameTaken = (n: string) => users().some((u) => u.username.toLowerCase() === n.trim().toLowerCase());
-export const resetDemo = () => { localStorage.removeItem(KEY); localStorage.removeItem("cw_surveys"); localStorage.removeItem("cw_user"); };
+export const resetDemo = () => { localStorage.removeItem("cw_settings"); localStorage.removeItem(KEY); localStorage.removeItem("cw_surveys"); localStorage.removeItem("cw_user"); };
 
 const SKEY = "cw_surveys";
 export const surveys = (): Survey[] => JSON.parse(localStorage.getItem(SKEY) ?? "[]");
@@ -48,6 +49,15 @@ export function setStatus(id: string, status: AccountStatus) {
   save(list.map((x) => (x.id === id ? { ...x, status } : x)));
 }
 export const isLastAdmin = (u: User, list = users()) => u.role === "admin" && u.status === "approved" && list.filter((x) => x.role === "admin" && x.status === "approved").length === 1;
+
+// Active threshold set (manuscript Section 3.5.3: the engine reads it; no limit lives in program code).
+const TKEY = "cw_settings";
+export const getSettings = (): ThresholdSet => JSON.parse(localStorage.getItem(TKEY) ?? "null") ?? AIMS_2024;
+export function saveSettings(s: ThresholdSet) {
+  if (Object.keys(validateSet(s)).length) throw new Error("invalid settings");
+  localStorage.setItem(TKEY, JSON.stringify({ ...s, name: s.name.trim() }));
+}
+export const resetSettings = () => localStorage.removeItem(TKEY);
 
 // "Start fresh": empty lists (not missing keys), so initStore does not add the demo data back.
 export const startFresh = () => { resetDemo(); localStorage.setItem(KEY, "[]"); localStorage.setItem(SKEY, "[]"); };

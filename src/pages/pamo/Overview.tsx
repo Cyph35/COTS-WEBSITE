@@ -1,8 +1,7 @@
 import { useMemo } from "react";
 import { AREAS } from "../../data/seed";
-import { surveys } from "../../store";
+import { getSettings, surveys } from "../../store";
 import { areaStats } from "../../logic/siteStats";
-import { AIMS_2024 } from "../../logic/levels";
 import { LEVELS, LEVEL_COLOR, LevelBadge, TierBadge } from "../../levelStyle";
 import type { LevelKey } from "../../logic/levels";
 import LevelMap from "../../LevelMap";
@@ -14,7 +13,8 @@ const td = "px-4 py-3";
 
 export default function Overview() {
   const SURVEYS = useMemo(() => surveys(), []);
-  const stats = useMemo(() => areaStats(AREAS, SURVEYS), [SURVEYS]);
+  const set = useMemo(() => getSettings(), []);
+  const stats = useMemo(() => areaStats(AREAS, SURVEYS, set), [SURVEYS, set]);
   // Highest density first; the rank and the level are shown side by side and never change each other.
   const levelled = stats.filter((s) => s.density !== undefined).sort((a, b) => b.density! - a.density!);
   const unranked = stats.filter((s) => !levelled.includes(s));
@@ -29,7 +29,7 @@ export default function Overview() {
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <div><h1 className="text-xl font-semibold">Overview</h1>
-        <p className="mt-0.5 text-sm text-muted">AIMS-referenced screening levels (threshold set: {AIMS_2024.name}) from Official (approved) tier A surveys only. Not corrected for detectability; outbreak decisions stay with SBPS analysts.</p></div>
+        <p className="mt-0.5 text-sm text-muted">AIMS-referenced screening levels (threshold set: {set.name}) from Official (approved) tier A surveys only. Not corrected for detectability; outbreak decisions stay with SBPS analysts.</p></div>
 
       <section aria-label="Summary" className="card grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x">
         {kpis.map(([v, l]) => (<div key={l as string} className="px-5 py-4"><div className="num text-2xl font-semibold">{v}</div><div className="mt-0.5 text-sm text-muted">{l}</div></div>))}
@@ -67,7 +67,7 @@ export default function Overview() {
 
       <section className="card">
         <div className="border-b border-line px-5 py-3"><h2 className="font-semibold">Site ranking</h2>
-          <p className="text-sm text-muted">Removal priority rank, highest density first: P = (B + 0.5E) ÷ n × 100, shown with {AIMS_2024.minSites} or more ranked sites. A level needs {AIMS_2024.minAreaM2.toLocaleString()} m² of complete tow segments.</p></div>
+          <p className="text-sm text-muted">Removal priority rank, highest density first: P = (B + 0.5E) ÷ n × 100, shown with {set.minSites} or more ranked sites. A level needs {set.minAreaM2.toLocaleString()} m² of complete tow segments.</p></div>
         <div className="overflow-x-auto"><table className="w-full text-left text-sm">
           <thead className="border-b border-line bg-slate-50"><tr><th className={th}>Site</th><th className={th}>Municipality</th><th className={`${th} text-right`}>COTS / 100 m²</th><th className={`${th} text-right`}>COTS / ha</th><th className={`${th} text-right`}>COTS per tow (T)</th><th className={`${th} text-right`}>Area</th><th className={th}>Level</th><th className={th}>Rank</th><th className={th}>Surveyed</th></tr></thead>
           <tbody className="divide-y divide-line">

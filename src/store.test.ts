@@ -1,4 +1,5 @@
-import { authenticate, changePassword, createFirstAdmin, createStaff, initStore, needsFirstAdmin, register, setStatus, startFresh, usernameTaken, users } from "./store";
+import { authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
+import { AIMS_2024 } from "./logic/levels";
 import { validateRegistration } from "./logic/register";
 
 const good = { name: "Ana Reyes", email: "ana@example.org", org: "Independent", location: "Glan", username: "ana.reyes", password: "longenough1", confirm: "longenough1" };
@@ -92,4 +93,14 @@ test("createFirstAdmin works only while no admin exists", async () => {
   expect((await authenticate("head", "headpass1")).ok).toBe(true);
   expect(needsFirstAdmin()).toBe(false);
   await expect(createFirstAdmin({ ...first, username: "head2" })).rejects.toThrow(/already/);
+});
+test("threshold settings are saved, read back, refused when invalid, and reset", () => {
+  expect(getSettings()).toEqual(AIMS_2024);
+  const mine = { ...AIMS_2024, name: "SBPS 2027", limits: [0.11, 0.22, 1] as [number, number, number] };
+  saveSettings(mine);
+  expect(getSettings()).toEqual(mine);
+  expect(() => saveSettings({ ...mine, minSites: 3 })).toThrow(/invalid/);
+  expect(getSettings().minSites).toBe(5);
+  resetSettings();
+  expect(getSettings()).toEqual(AIMS_2024);
 });

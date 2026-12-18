@@ -1,4 +1,4 @@
-import { AIMS_2024, levelOf, percentileRank, type ThresholdSet } from "./levels";
+import { AIMS_2024, levelOf, percentileRank, validateSet, type ThresholdSet } from "./levels";
 
 // Manuscript Table C4: exact limits and the values around them. Whole-number counts over K = 100 segments, as real N and K are integers.
 const at = (T: number) => levelOf(Math.round(T * 100), 100);
@@ -35,4 +35,12 @@ test("real N / K pairs at the limits", () => {
   expect(levelOf(12, 50)).toBe("established");
   expect(levelOf(10, 10)).toBe("established");
   expect(levelOf(11, 10)).toBe("severe");
+});
+test("settings validation follows manuscript Table 31", () => {
+  expect(validateSet(AIMS_2024)).toEqual({});
+  expect(Object.keys(validateSet({ ...AIMS_2024, name: " ", limits: [0.2, 0.1, 1], minAreaM2: 0, segmentM2: -1, minSites: 4, period: { from: "2026-05-01", to: "2026-01-01" } })).sort())
+    .toEqual(["limits", "minAreaM2", "minSites", "name", "period", "segmentM2"]);
+  expect(validateSet({ ...AIMS_2024, limits: [0, 0.22, 1] }).limits).toBeTruthy(); // must be positive
+  expect(validateSet({ ...AIMS_2024, minSites: 5.5 }).minSites).toBeTruthy();
+  expect(validateSet({ ...AIMS_2024, limits: [0.11, 0.22, 1] }).name).toMatch(/new name/); // changed values keep the default name
 });

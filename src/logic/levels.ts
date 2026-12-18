@@ -6,9 +6,23 @@ export interface ThresholdSet {
   segmentM2: number; // one tow segment = 20 sections of 100 m2
   minAreaM2: number; // complete segments needed before a level is shown
   minSites: number; // sites needed for a rank
-  periodDays: number | null; // comparison period, set by SBPS-PAMO; null = all approved surveys
+  period: { from: string; to: string } | null; // comparison period (YYYY-MM-DD), set by SBPS-PAMO; null = all approved surveys up to today
 }
-export const AIMS_2024: ThresholdSet = { name: "AIMS 2024", limits: [0.1, 0.22, 1], segmentM2: 2000, minAreaM2: 20000, minSites: 5, periodDays: null };
+export const AIMS_2024: ThresholdSet = { name: "AIMS (2024): system default threshold set", limits: [0.1, 0.22, 1], segmentM2: 2000, minAreaM2: 20000, minSites: 5, period: null };
+
+/** Manuscript Table 31 rules. A set whose values differ from the default needs its own name, so results under different sets are never mixed. */
+export function validateSet(s: ThresholdSet): Partial<Record<keyof ThresholdSet, string>> {
+  const e: Partial<Record<keyof ThresholdSet, string>> = {};
+  const [a, b, c] = s.limits, pos = (x: number) => Number.isFinite(x) && x > 0;
+  if (!s.name.trim()) e.name = "Enter a name for this threshold set.";
+  else if (s.name.trim() === AIMS_2024.name && JSON.stringify({ ...s, period: null }) !== JSON.stringify(AIMS_2024)) e.name = "Changed values need a new name, so results under different sets are not mixed.";
+  if (![a, b, c].every(pos) || !(a < b && b < c)) e.limits = "Limits must be positive and increasing.";
+  if (!pos(s.segmentM2)) e.segmentM2 = "Must be a positive number.";
+  if (!pos(s.minAreaM2)) e.minAreaM2 = "Must be a positive number.";
+  if (!Number.isInteger(s.minSites) || s.minSites < 5) e.minSites = "Must be a whole number, at least 5.";
+  if (s.period && !(s.period.from && s.period.to && s.period.from < s.period.to)) e.period = "The period must start before it ends.";
+  return e;
+}
 
 export type LevelKey = "none" | "no" | "potential" | "established" | "severe";
 export type LevelResult = LevelKey | "density_only";

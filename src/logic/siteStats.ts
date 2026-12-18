@@ -15,7 +15,7 @@ export const density100 = (s: Survey) => (s.cots / (s.areaM2 as number)) * 100;
 export function areaStats(areas: Area[], surveys: Survey[], set = AIMS_2024, today = new Date()): AreaStat[] {
   // Local calendar days, as survey dates are local YYYY-MM-DD; nothing dated after today counts.
   const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const to = day(today), from = set.periodDays === null ? "" : day(new Date(today.getFullYear(), today.getMonth(), today.getDate() - set.periodDays));
+  const from = set.period?.from ?? "", to = set.period?.to ?? day(today);
   const rows = areas.map((area): AreaStat => {
     const mine = surveys.filter((s) => s.areaId === area.id && s.status !== "Rejected");
     const officials = mine.filter((s) => s.tier === "A" && s.status === "Official" && s.areaM2 && s.date >= from && s.date <= to);

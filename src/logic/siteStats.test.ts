@@ -1,5 +1,5 @@
 import { AREAS, SURVEYS, type Survey } from "../data/seed";
-import { AIMS_2024 } from "./levels";
+import { AIMS_2024, type ThresholdSet } from "./levels";
 import { areaStats } from "./siteStats";
 
 const stats = areaStats(AREAS, SURVEYS);
@@ -21,11 +21,11 @@ test("all six sites with approved tier A surveys are ranked by pooled density, i
   expect(by("a1").rank).toBeCloseTo(91.67, 1);
   expect(by("a5").rank).toBeCloseTo(8.33, 1);
 });
-test("comparison period leaves out older surveys when set", () => {
+test("comparison period keeps only surveys from its first to its last day; none means up to today", () => {
   const mk = (id: string, date: string): Survey => ({ ...SURVEYS[0], id, date });
-  const extra = [mk("old", "2020-01-01"), mk("edge", "2025-12-18"), mk("future", "2026-12-19")];
-  const ids = (periodDays: number | null) => areaStats(AREAS, [...SURVEYS, ...extra], { ...AIMS_2024, periodDays }, new Date(2026, 11, 18, 3))
+  const extra = [mk("old", "2020-01-01"), mk("edge", "2026-01-01"), mk("future", "2026-12-19")];
+  const ids = (period: ThresholdSet["period"]) => areaStats(AREAS, [...SURVEYS, ...extra], { ...AIMS_2024, period }, new Date(2026, 11, 18, 3))
     .find((x) => x.area.id === "a1")!.officials.map((s) => s.id).sort();
-  expect(ids(365)).toEqual(["edge", "sv01", "sv02"]); // boundary day kept; older and future left out
+  expect(ids({ from: "2026-01-01", to: "2026-10-31" })).toEqual(["edge", "sv02"]);
   expect(ids(null)).toEqual(["edge", "old", "sv01", "sv02"]);
 });
