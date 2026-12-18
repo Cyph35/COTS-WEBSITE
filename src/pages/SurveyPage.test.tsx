@@ -39,3 +39,9 @@ test("a reviewed survey shows who decided and the remarks", () => {
   expect(screen.getByText("Video too dark.")).toBeTruthy();
   expect(screen.getAllByText(/analyst1/).length).toBeGreaterThan(0);
 });
+
+test("PAMO opens Draft from the survey page", () => {
+  mount("pamo1");
+  fireEvent.click(screen.getByRole("button", { name: "Open Draft" }));
+  expect(surveys().find((s) => s.id === "sv08")!.status).toBe("Editing");
+});

@@ -1,3 +1,4 @@
+import type { Frame } from "../logic/draft";
 // DEMO DATA ONLY. Step 2 seed (accounts). The full 21-table seed comes in a later step.
 export type Role = "volunteer" | "analyst" | "pamo" | "admin";
 export type AccountStatus = "pending" | "approved" | "rejected" | "deactivated";
@@ -53,6 +54,7 @@ export interface Survey {
   areaM2?: number; minutes: number; source: "sbps" | "volunteer" | "public"; reporter: string; details?: SurveyDetails;
   // Usernames, for the rule that an analyst never reviews a survey they uploaded or edited in Draft.
   uploadedBy?: string; editedBy?: string[];
+  frames?: Frame[]; // Draft frames, saved once Draft is opened
   review?: { by: string; at: string; decision: "Approved" | "Rejected"; remarks: string };
   segments?: number[]; // tier A: COTS in each complete 2,000 m2 tow segment; cots minus their sum = the leftover piece
   pathM?: number; // tier B: path length only (no area, density or level)

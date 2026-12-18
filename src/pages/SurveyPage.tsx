@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth";
 import { AREAS } from "../data/seed";
 import { TierBadge } from "../levelStyle";
-import { isOwnSurvey, reviewSurvey, surveys } from "../store";
+import { isOwnSurvey, openDraft, reviewSurvey, surveys } from "../store";
 import { Field, inputCls } from "../ui";
 
 const btn = "h-9 rounded-md px-4 text-sm font-semibold";
@@ -14,6 +14,7 @@ export default function SurveyPage() { const { id } = useParams(); return <Surve
 
 function Survey({ id }: { id?: string }) {
   const me = useAuth().user;
+  const nav = useNavigate();
   const [s, setS] = useState(() => surveys().find((x) => x.id === id));
   const [remarks, setRemarks] = useState("");
   const [error, setError] = useState("");
@@ -27,7 +28,9 @@ function Survey({ id }: { id?: string }) {
       ["Planned sections", String(d.plannedSections)], ["Crew", d.crew.join(", ")], ["Path length", d.pathLengthM ? `${d.pathLengthM.toLocaleString()} m` : "Not known"]] as [string, string][] : []),
     ...(s.review ? [["Reviewed by", `${s.review.by}, ${new Date(s.review.at).toLocaleString()}`], ["Remarks", s.review.remarks || "None"]] as [string, string][] : []),
   ];
-  const waiting = s.status === "Pending Review" || s.status === "Editing";
+  const waiting = s.status === "Pending Review";
+  const canEdit = (me?.role === "pamo" || me?.role === "analyst") && (waiting || s.status === "Editing");
+  const draft = () => { try { openDraft(s.id); nav(`/surveys/${s.id}/draft`); } catch (e) { setError((e as Error).message); } };
   const own = !!me && isOwnSurvey(s, me);
   const decide = (decision: "Approved" | "Rejected") => {
     try {
@@ -46,6 +49,8 @@ function Survey({ id }: { id?: string }) {
       <p role="status" className="text-sm font-medium text-emerald-700">{done}</p>
       <div className="card divide-y divide-line">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 px-5 py-3 text-sm"><span className="text-muted">{k}</span><span className="text-right font-medium">{v}</span></div>)}</div>
       {note && <p className="text-sm text-muted">{note}</p>}
+      {canEdit && <div className="flex flex-wrap items-center gap-3"><button className="h-9 rounded-md border border-brand px-4 text-sm font-semibold text-brand hover:bg-teal-50" onClick={draft}>{s.status === "Editing" ? "Continue Draft" : "Open Draft"}</button>
+        <span className="text-sm text-muted">Correct the count by adding or removing boxes on sampled frames.</span></div>}
       {me?.role === "analyst" && waiting && (own
         ? <p className="card p-5 text-sm text-muted">You uploaded or edited this survey, so another analyst must review it.</p>
         : <section className="card space-y-3 p-5" aria-labelledby="review-h">

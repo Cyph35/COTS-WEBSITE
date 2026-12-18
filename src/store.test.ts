@@ -1,4 +1,4 @@
-import { addSurvey, auditLog, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
+import { addSurvey, auditLog, editBox, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
 import { SURVEYS } from "./data/seed";
 import { AIMS_2024 } from "./logic/levels";
 import { validateRegistration } from "./logic/register";
@@ -202,9 +202,12 @@ describe("survey review", () => {
     const edited = addSurvey({ ...pending(), uploadedBy: "pamo1", editedBy: ["analyst1"] });
     expect(() => reviewSurvey(edited.id, "Approved", "")).toThrow(/uploaded or edited/);
   });
-  test("only Pending Review or Editing surveys can be reviewed, once", () => {
+  test("only Pending Review surveys can be reviewed (not mid-Draft), once", () => {
     as("analyst1");
     expect(() => reviewSurvey("sv01", "Rejected", "x")).toThrow(/not waiting/);
+    as("pamo1"); openDraft("sv08"); as("analyst1");
+    expect(() => reviewSurvey("sv08", "Approved", "")).toThrow(/not waiting/);
+    as("pamo1"); finishDraft("sv08"); as("analyst1");
     reviewSurvey("sv08", "Approved", "");
     expect(() => reviewSurvey("sv08", "Rejected", "x")).toThrow(/not waiting/);
     expect(() => reviewSurvey("nope", "Approved", "")).toThrow(/not found/);
@@ -224,4 +227,55 @@ describe("survey review hardening", () => {
     reviewSurvey("sv08", "Approved", "x".repeat(900));
     expect(surveys().find((s) => s.id === "sv08")!.review!.remarks).toHaveLength(500);
   });
+});
+
+describe("Draft box editing", () => {
+  const as = (u: string) => localStorage.setItem("cw_user", u);
+  const sv08 = () => surveys().find((s) => s.id === "sv08")!;
+  test("PAMO opens Draft: status Editing, demo frames saved, logged", () => {
+    as("pamo1");
+    openDraft("sv08");
+    expect(sv08().status).toBe("Editing");
+    expect(sv08().frames).toHaveLength(13);
+    expect(auditLog()[0]).toMatchObject({ action: "Draft opened", target: "sv08" });
+  });
+  test("adding and removing boxes recounts the segment and survey, records the editor, logs remarks", () => {
+    as("pamo1");
+    openDraft("sv08");
+    editBox("sv08", 1, { add: { x: 10, y: 10, w: 10, h: 10 } }, "missed one");
+    expect(sv08().segments![1]).toBe(1);
+    expect(sv08().cots).toBe(10);
+    editBox("sv08", 0, { remove: 0 }, "");
+    expect(sv08().segments![0]).toBe(0);
+    expect(sv08().cots).toBe(9);
+    expect(sv08().editedBy).toEqual(["pamo1"]);
+    expect(auditLog()[1]).toMatchObject({ action: "Box added", target: "sv08", details: "frame 2: missed one" });
+    expect(auditLog()[0]).toMatchObject({ action: "Box removed", details: "frame 1" });
+  });
+  test("an analyst who edited cannot approve; finishing returns it to Pending Review", () => {
+    as("analyst1");
+    openDraft("sv08");
+    editBox("sv08", 0, { remove: 0 }, "");
+    finishDraft("sv08");
+    expect(sv08().status).toBe("Pending Review");
+    expect(() => reviewSurvey("sv08", "Approved", "")).toThrow(/uploaded or edited/);
+  });
+  test("only active PAMO or analyst, only on surveys waiting for review, only valid boxes", () => {
+    for (const u of ["admin1", "volunteer1", "nobody"]) { as(u); expect(() => openDraft("sv08")).toThrow(/PAMO or analyst/); }
+    as("pamo1");
+    expect(() => openDraft("sv01")).toThrow(/not waiting/);
+    expect(() => editBox("sv08", 0, { remove: 0 }, "")).toThrow(/Open Draft first/);
+    openDraft("sv08");
+    expect(() => editBox("sv08", 99, { remove: 0 }, "")).toThrow(/frame/i);
+    expect(() => editBox("sv08", 1, { remove: 0 }, "")).toThrow(/box/i);
+    expect(() => editBox("sv08", 0, { add: { x: 95, y: 10, w: 10, h: 10 } }, "")).toThrow(/box/i);
+  });
+});
+
+test("Draft edits keep a leftover count outside the segments", () => {
+  localStorage.setItem("cw_user", "pamo1");
+  const s = addSurvey({ ...surveys().find((x) => x.id === "sv08")!, cots: 12, uploadedBy: "pamo1" });
+  openDraft(s.id);
+  editBox(s.id, 0, { remove: 0 }, "");
+  expect(surveys().find((x) => x.id === s.id)!.cots).toBe(11);
 });

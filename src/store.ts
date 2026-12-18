@@ -1,6 +1,7 @@
 import { SEED_USERS, SURVEYS, type AccountStatus, type Role, type Survey, type User } from "./data/seed";
 import { validateRegistration, type RegisterForm } from "./logic/register";
 import { AIMS_2024, validateSet, type ThresholdSet } from "./logic/levels";
+import { demoFrames, recount, validBox, type Box } from "./logic/draft";
 
 // shortcut: browser-only store (localStorage) and client-side SHA-256, because the real backend is a separate project.
 // Upgrade: server API with salted slow hashing (argon2/bcrypt); this file is the only place that touches accounts.
@@ -46,12 +47,61 @@ export function reviewSurvey(id: string, decision: "Approved" | "Rejected", rema
   const list = surveys();
   const s = list.find((x) => x.id === id);
   if (!s) throw new Error("Survey not found.");
-  if (s.status !== "Pending Review" && s.status !== "Editing") throw new Error(`This survey is not waiting for review (status: ${s.status}).`);
+  if (s.status !== "Pending Review") throw new Error(`This survey is not waiting for review (status: ${s.status}).`);
   if (isOwnSurvey(s, me)) throw new Error("You uploaded or edited this survey, so another analyst must review it.");
   const r = remarks.trim().slice(0, 500);
   if (decision === "Rejected" && !r) throw new Error("Give remarks: say why the survey is rejected.");
   localStorage.setItem(SKEY, JSON.stringify(list.map((x) => (x.id === id ? { ...x, status: decision, review: { by: me.username, at: new Date().toISOString(), decision, remarks: r } } : x))));
   audit(decision === "Approved" ? "Survey approved" : "Survey rejected", id, r || undefined);
+}
+
+// Draft mode (manuscript): PAMO personnel and analysts correct counts only by adding or removing boxes; each edit is logged.
+const editor = () => {
+  const me = users().find((u) => u.username === localStorage.getItem("cw_user") && (u.role === "pamo" || u.role === "analyst") && u.status === "approved");
+  if (!me) throw new Error("Only active PAMO or analyst accounts can edit in Draft.");
+  return me.username;
+};
+const putSurvey = (s: Survey) => localStorage.setItem(SKEY, JSON.stringify(surveys().map((x) => (x.id === s.id ? s : x))));
+export function openDraft(id: string) {
+  editor();
+  const s = surveys().find((x) => x.id === id);
+  if (!s) throw new Error("Survey not found.");
+  if (s.status !== "Pending Review" && s.status !== "Editing") throw new Error(`This survey is not waiting for review (status: ${s.status}).`);
+  if (s.status === "Editing" && s.frames) return;
+  putSurvey({ ...s, status: "Editing", frames: s.frames ?? demoFrames(s) });
+  audit("Draft opened", id);
+}
+export function editBox(id: string, frame: number, op: { add: Omit<Box, "by"> } | { remove: number }, remarks: string) {
+  const me = editor();
+  const s = surveys().find((x) => x.id === id);
+  if (!s) throw new Error("Survey not found.");
+  if (s.status !== "Editing" || !s.frames) throw new Error("Open Draft first.");
+  const f = s.frames[frame];
+  if (!f) throw new Error("No such frame.");
+  let boxes: Box[];
+  if ("add" in op) {
+    const b = { x: op.add.x, y: op.add.y, w: op.add.w, h: op.add.h };
+    if (!validBox(b)) throw new Error("The box must lie inside the frame.");
+    boxes = [...f.boxes, { ...b, by: me }];
+  } else {
+    if (!f.boxes[op.remove]) throw new Error("No such box in this frame.");
+    boxes = f.boxes.filter((_, i) => i !== op.remove);
+  }
+  const frames = s.frames.map((x, i) => (i === frame ? { ...x, boxes } : x));
+  // cots moves by exactly one per edit, so a leftover piece outside the segments is kept.
+  const { segments } = recount(frames);
+  const cots = s.cots + ("add" in op ? 1 : -1);
+  putSurvey({ ...s, frames, cots, ...(segments ? { segments } : {}), editedBy: s.editedBy?.includes(me) ? s.editedBy : [...(s.editedBy ?? []), me] });
+  const r = remarks.trim().slice(0, 500);
+  audit("add" in op ? "Box added" : "Box removed", id, `frame ${frame + 1}${r ? `: ${r}` : ""}`);
+}
+// Manuscript FR: after Draft the survey returns to Pending Review for an analyst who did not upload or edit it.
+export function finishDraft(id: string) {
+  editor();
+  const s = surveys().find((x) => x.id === id);
+  if (!s || s.status !== "Editing") throw new Error("This survey is not in Draft.");
+  putSurvey({ ...s, status: "Pending Review" });
+  audit("Draft finished", id, `${s.cots} COTS`);
 }
 
 export async function initStore() {
