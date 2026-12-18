@@ -177,6 +177,19 @@ export async function createStaff(f: StaffForm): Promise<{ user: User; tempPassw
   audit("Staff account created", user.username, `role ${user.role}; must change password`);
   return { user, tempPassword };
 }
+// Admin sets a new temporary password (shown once) and forces a change at next sign-in.
+export async function resetPassword(id: string): Promise<string> {
+  const temp = tempPw(), passHash = await sha256(temp);
+  // Checked after the await, so a sign-out or deactivation meanwhile still blocks the save.
+  const me = localStorage.getItem("cw_user"), list = users(), u = list.find((x) => x.id === id);
+  if (!list.some((x) => x.username === me && x.role === "admin" && x.status === "approved")) throw new Error("Only an active administrator can reset passwords.");
+  if (!u) throw new Error("Account not found.");
+  if (u.username === me) throw new Error("Use change password for your own account.");
+  if (u.status !== "approved" && u.status !== "deactivated") throw new Error("Only active or deactivated accounts can be reset.");
+  save(list.map((x) => (x.id === id ? { ...x, passHash, mustChange: true } : x)));
+  audit("Password reset", u.username);
+  return temp;
+}
 export async function changePassword(id: string, current: string, next: string) {
   const [curHash, passHash] = await Promise.all([sha256(current), sha256(next)]);
   const list = users(), u = list.find((x) => x.id === id);

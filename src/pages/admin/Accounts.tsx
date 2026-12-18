@@ -3,7 +3,7 @@ import { useAuth } from "../../auth";
 import type { AccountStatus, Role, User } from "../../data/seed";
 import { validateRegistration, type FormErrors } from "../../logic/register";
 import { ROLE_LABEL } from "../../nav";
-import { createStaff, isLastAdmin, setStatus, usernameTaken, users, type StaffForm } from "../../store";
+import { resetPassword, createStaff, isLastAdmin, setStatus, usernameTaken, users, type StaffForm } from "../../store";
 import { Field, inputCls } from "../../ui";
 
 const EMPTY: StaffForm = { name: "", email: "", org: "", location: "", username: "", role: "pamo" };
@@ -24,7 +24,7 @@ export default function Accounts() {
     setList(users());
   };
   const [adding, setAdding] = useState(false);
-  const [issued, setIssued] = useState<{ username: string; password: string } | null>(null);
+  const [issued, setIssued] = useState<{ username: string; password: string; reset?: boolean } | null>(null);
   const [f, setF] = useState<StaffForm>(EMPTY);
   const [errs, setErrs] = useState<FormErrors>({});
   const [busy, setBusy] = useState(false);
@@ -41,11 +41,17 @@ export default function Accounts() {
     setBusy(false); setList(users());
   };
   const button = (u: User, s: AccountStatus, label = VERB[s]!) => <button className={btn} aria-label={`${label} ${u.name}`} onClick={() => act(u, s)}>{label}</button>;
+  const reset = async (u: User) => {
+    if (!window.confirm(`Reset the password of ${u.name}? Their current password stops working.`)) return;
+    try { setIssued({ username: u.username, password: await resetPassword(u.id), reset: true }); setList(users()); }
+    catch (x) { window.alert((x as Error).message); setList(users()); }
+  };
+  const resetBtn = (u: User) => <button className={btn} aria-label={`Reset password for ${u.name}`} onClick={() => reset(u)}>Reset password</button>;
   const actions = (u: User) => {
     if (u.id === me?.id) return <span className="text-xs text-muted">Your account</span>;
     if (u.status === "pending") return <>{button(u, "approved")} {button(u, "rejected")}</>;
-    if (u.status === "deactivated") return button(u, "approved", "Reactivate");
-    if (u.status === "approved") return isLastAdmin(u, list) ? <span className="text-xs text-muted">Last active administrator; cannot be deactivated</span> : button(u, "deactivated");
+    if (u.status === "deactivated") return <>{button(u, "approved", "Reactivate")} {resetBtn(u)}</>;
+    if (u.status === "approved") return <>{isLastAdmin(u, list) ? <span className="text-xs text-muted">Last active administrator; cannot be deactivated</span> : button(u, "deactivated")} {resetBtn(u)}</>;
     return null;
   };
 
@@ -55,8 +61,8 @@ export default function Accounts() {
         <p className="mt-0.5 text-sm text-muted">Accounts are never deleted. Deactivated accounts cannot sign in and can be reactivated.</p></div>
       {issued ? (
         <section role="status" className="card space-y-2 border-amber-300 bg-amber-50 p-5" aria-label="Temporary password">
-          <h2 className="font-semibold">Account {issued.username} created</h2>
-          <p className="text-sm">Give this temporary password to the user privately. It is shown only now; they must change it at first sign-in.</p>
+          <h2 className="font-semibold">{issued.reset ? `Password for ${issued.username} reset` : `Account ${issued.username} created`}</h2>
+          <p className="text-sm">Give this temporary password to the user privately. It is shown only now; they must change it at {issued.reset ? "next" : "first"} sign-in.</p>
           <code data-testid="temp-password" className="block w-fit rounded bg-white px-3 py-1.5 font-mono text-lg tracking-wider">{issued.password}</code>
           <button className={btn} onClick={() => setIssued(null)}>Done</button>
         </section>

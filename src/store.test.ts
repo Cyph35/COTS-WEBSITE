@@ -1,4 +1,4 @@
-import { addSurvey, auditLog, editBox, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
+import { addSurvey, auditLog, editBox, resetPassword, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
 import { SURVEYS } from "./data/seed";
 import { AIMS_2024 } from "./logic/levels";
 import { validateRegistration } from "./logic/register";
@@ -278,4 +278,27 @@ test("Draft edits keep a leftover count outside the segments", () => {
   openDraft(s.id);
   editBox(s.id, 0, { remove: 0 }, "");
   expect(surveys().find((x) => x.id === s.id)!.cots).toBe(11);
+});
+
+describe("admin password reset", () => {
+  const as = (u: string) => localStorage.setItem("cw_user", u);
+  const id = (n: string) => users().find((u) => u.username === n)!.id;
+  test("admin resets: old password stops working, temp works once with a forced change, logged without the password", async () => {
+    as("admin1");
+    const temp = await resetPassword(id("pamo1"));
+    expect(temp).toMatch(/^[A-Za-z0-9]{12}$/);
+    expect((await authenticate("pamo1", "pamo-pass")).ok).toBe(false);
+    const r = await authenticate("pamo1", temp);
+    expect(r.ok && r.user.mustChange).toBe(true);
+    expect(auditLog()[0]).toMatchObject({ user: "admin1", action: "Password reset", target: "pamo1" });
+    expect(JSON.stringify(auditLog())).not.toContain(temp);
+  });
+  test("only an active admin, never on their own account, only active or deactivated accounts", async () => {
+    as("pamo1");
+    await expect(resetPassword(id("analyst1"))).rejects.toThrow(/administrator/);
+    as("admin1");
+    await expect(resetPassword(id("admin1"))).rejects.toThrow(/own/);
+    await expect(resetPassword(id("maria.santos"))).rejects.toThrow(/active or deactivated/);
+    await expect(resetPassword("nope")).rejects.toThrow(/not found/);
+  });
 });

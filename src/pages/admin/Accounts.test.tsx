@@ -58,3 +58,15 @@ test("staff form shows errors and creates nothing when empty", () => {
   expect(screen.getAllByRole("alert").length).toBeGreaterThan(3);
   expect(users()).toHaveLength(6);
 });
+
+test("reset password asks first, then shows the new temporary password once", async () => {
+  mount();
+  const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  fireEvent.click(row("PAMO Officer (demo)").getByRole("button", { name: "Reset password for PAMO Officer (demo)" }));
+  expect(screen.queryByTestId("temp-password")).toBeNull();
+  fireEvent.click(row("PAMO Officer (demo)").getByRole("button", { name: "Reset password for PAMO Officer (demo)" }));
+  expect((await screen.findByTestId("temp-password")).textContent).toMatch(/^[A-Za-z0-9]{12}$/);
+  expect(screen.getByText("Password for pamo1 reset")).toBeTruthy();
+  expect(users().find((u) => u.username === "pamo1")!.mustChange).toBe(true);
+  ask.mockRestore();
+});
