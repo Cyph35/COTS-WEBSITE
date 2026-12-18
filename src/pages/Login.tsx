@@ -29,7 +29,8 @@ export default function Login() {
     const r = await login(u, p);
     if (r.ok) return nav("/");
     setErr(r.reason === "pending" ? "Your account is waiting for approval by the office administrator."
-      : r.reason === "rejected" ? "This account request was not approved. Contact your office administrator." : "Wrong username or password.");
+      : r.reason === "rejected" ? "This account request was not approved. Contact your office administrator."
+      : r.reason === "deactivated" ? "This account is deactivated. Ask an administrator." : "Wrong username or password.");
   };
   const submitUp = async (e: FormEvent) => {
     e.preventDefault();

@@ -1,6 +1,6 @@
 // DEMO DATA ONLY. Step 2 seed (accounts). The full 21-table seed comes in a later step.
 export type Role = "volunteer" | "analyst" | "pamo" | "admin";
-export type AccountStatus = "pending" | "approved" | "rejected";
+export type AccountStatus = "pending" | "approved" | "rejected" | "deactivated";
 export interface User {
   id: string; username: string; passHash: string; name: string; email: string;
   role: Role; org: string; location: string; status: AccountStatus; trained: boolean; createdAt: string;

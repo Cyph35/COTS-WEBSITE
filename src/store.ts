@@ -1,4 +1,4 @@
-import { SEED_USERS, SURVEYS, type Role, type Survey, type User } from "./data/seed";
+import { SEED_USERS, SURVEYS, type AccountStatus, type Role, type Survey, type User } from "./data/seed";
 import type { RegisterForm } from "./logic/register";
 
 // shortcut: browser-only store (localStorage) and client-side SHA-256, because the real backend is a separate project.
@@ -37,7 +37,16 @@ export async function register(f: RegisterForm): Promise<User> {
   return u;
 }
 
-export type AuthResult = { ok: true; user: User } | { ok: false; reason: "wrong" | "pending" | "rejected" };
+// Accounts are never deleted, only deactivated. The last active admin cannot be switched off, or nobody could manage accounts.
+export function setStatus(id: string, status: AccountStatus) {
+  const list = users(), u = list.find((x) => x.id === id);
+  if (!u) throw new Error("no such account");
+  if (status !== "approved" && isLastAdmin(u, list)) throw new Error("last active admin");
+  save(list.map((x) => (x.id === id ? { ...x, status } : x)));
+}
+export const isLastAdmin = (u: User, list = users()) => u.role === "admin" && u.status === "approved" && list.filter((x) => x.role === "admin" && x.status === "approved").length === 1;
+
+export type AuthResult = { ok: true; user: User } | { ok: false; reason: "wrong" | Exclude<AccountStatus, "approved"> };
 export async function authenticate(username: string, password: string): Promise<AuthResult> {
   const u = users().find((x) => x.username.toLowerCase() === username.trim().toLowerCase());
   if (!u || u.passHash !== (await sha256(password))) return { ok: false, reason: "wrong" };

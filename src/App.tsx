@@ -6,6 +6,7 @@ import Overview from "./pages/pamo/Overview";
 import UploadSurvey from "./pages/pamo/UploadSurvey";
 import SurveyPage from "./pages/SurveyPage";
 import Surveys from "./pages/Surveys";
+import Accounts from "./pages/admin/Accounts";
 import type { Role } from "./data/seed";
 import { useAuth as useRole } from "./auth";
 
@@ -29,6 +30,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/upload" element={<Allow roles={["pamo", "analyst"]}><UploadSurvey /></Allow>} />
         <Route path="/surveys" element={<Allow roles={["pamo", "analyst", "admin"]}><Surveys /></Allow>} />
+        <Route path="/accounts" element={<Allow roles={["admin"]}><Accounts /></Allow>} />
         <Route path="/surveys/:id" element={<Allow roles={["pamo", "analyst", "admin"]}><SurveyPage /></Allow>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

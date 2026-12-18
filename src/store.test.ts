@@ -1,4 +1,4 @@
-import { authenticate, initStore, register, usernameTaken } from "./store";
+import { authenticate, initStore, register, setStatus, usernameTaken, users } from "./store";
 import { validateRegistration } from "./logic/register";
 
 const good = { name: "Ana Reyes", email: "ana@example.org", org: "Independent", location: "Glan", username: "ana.reyes", password: "longenough1", confirm: "longenough1" };
@@ -20,4 +20,17 @@ test("demo login works, wrong password and duplicate fail", async () => {
   expect(await authenticate("pamo1", "nope")).toEqual({ ok: false, reason: "wrong" });
   await register(good);
   await expect(register(good)).rejects.toThrow();
+});
+test("deactivated account cannot sign in; reactivated can", async () => {
+  const id = users().find((u) => u.username === "pamo1")!.id;
+  setStatus(id, "deactivated");
+  expect(await authenticate("pamo1", "pamo-pass")).toEqual({ ok: false, reason: "deactivated" });
+  setStatus(id, "approved");
+  expect((await authenticate("pamo1", "pamo-pass")).ok).toBe(true);
+});
+test("the last active admin cannot be deactivated or rejected", () => {
+  const id = users().find((u) => u.role === "admin")!.id;
+  expect(() => setStatus(id, "deactivated")).toThrow(/last active admin/);
+  expect(() => setStatus(id, "rejected")).toThrow(/last active admin/);
+  expect(users().find((u) => u.id === id)!.status).toBe("approved");
 });
