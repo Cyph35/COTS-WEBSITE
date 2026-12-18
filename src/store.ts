@@ -10,8 +10,19 @@ const sha256 = async (t: string) =>
 
 export const users = (): User[] => JSON.parse(localStorage.getItem(KEY) ?? "[]");
 const save = (u: User[]) => localStorage.setItem(KEY, JSON.stringify(u));
+
+// Append-only audit log: who did what, to what, and when. Never holds a password. Written only after a change succeeds.
+// shortcut: browser storage can be edited, so this proves nothing to an outsider; the backend keeps the real log (EDIT_LOG / REVIEW).
+export interface AuditEntry { at: string; user: string; action: string; target: string; details?: string }
+const AKEY = "cw_audit";
+const readLog = (): AuditEntry[] => { try { const v = JSON.parse(localStorage.getItem(AKEY) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+export const auditLog = (): AuditEntry[] => readLog().reverse();
+// The change is already saved when this runs: a damaged or full log must never turn it into an error.
+const audit = (action: string, target: string, details?: string, user = localStorage.getItem("cw_user") ?? "unknown") => {
+  try { localStorage.setItem(AKEY, JSON.stringify([...readLog(), { at: new Date().toISOString(), user, action, target, ...(details ? { details } : {}) }])); } catch { /* see above */ }
+};
 export const usernameTaken = (n: string) => users().some((u) => u.username.toLowerCase() === n.trim().toLowerCase());
-export const resetDemo = () => { localStorage.removeItem("cw_settings"); localStorage.removeItem(KEY); localStorage.removeItem("cw_surveys"); localStorage.removeItem("cw_user"); };
+export const resetDemo = () => { localStorage.removeItem(AKEY); localStorage.removeItem("cw_settings"); localStorage.removeItem(KEY); localStorage.removeItem("cw_surveys"); localStorage.removeItem("cw_user"); };
 
 const SKEY = "cw_surveys";
 export const surveys = (): Survey[] => JSON.parse(localStorage.getItem(SKEY) ?? "[]");
@@ -20,6 +31,7 @@ export function addSurvey(s: Omit<Survey, "id">): Survey {
   const n = list.reduce((m, x) => Math.max(m, Number(x.id.slice(2)) || 0), 0) + 1;
   const row = { ...s, id: `sv${String(n).padStart(2, "0")}` };
   localStorage.setItem(SKEY, JSON.stringify([...list, row]));
+  audit("Survey created", row.id, `${row.areaId}, ${row.status}`);
   return row;
 }
 
@@ -35,6 +47,7 @@ export async function register(f: RegisterForm): Promise<User> {
   const u: User = { id: `u${list.length + 1}`, username: f.username.trim(), passHash: await sha256(f.password), name: f.name.trim(), email: f.email.trim(),
     role: "volunteer" as Role, org: f.org.trim(), location: f.location.trim(), status: "pending", trained: false, createdAt: new Date().toISOString().slice(0, 10) };
   save([...list, u]);
+  audit("Registration submitted", u.username, undefined, u.username);
   return u;
 }
 
@@ -47,6 +60,7 @@ export function setStatus(id: string, status: AccountStatus) {
   if (!NEXT[u.status].includes(status)) throw new Error(`${u.status} to ${status} not allowed`);
   if (status !== "approved" && isLastAdmin(u, list)) throw new Error("last active admin");
   save(list.map((x) => (x.id === id ? { ...x, status } : x)));
+  audit(status === "approved" ? (u.status === "deactivated" ? "Account reactivated" : "Account approved") : status === "rejected" ? "Account rejected" : "Account deactivated", u.username);
 }
 export const isLastAdmin = (u: User, list = users()) => u.role === "admin" && u.status === "approved" && list.filter((x) => x.role === "admin" && x.status === "approved").length === 1;
 
@@ -56,8 +70,9 @@ export const getSettings = (): ThresholdSet => JSON.parse(localStorage.getItem(T
 export function saveSettings(s: ThresholdSet) {
   if (Object.keys(validateSet(s)).length) throw new Error("invalid settings");
   localStorage.setItem(TKEY, JSON.stringify({ ...s, name: s.name.trim() }));
+  audit("Settings saved", s.name.trim(), `limits ${s.limits.join(" / ")}; segment ${s.segmentM2} m²; minimum ${s.minAreaM2} m²; ${s.minSites} sites; period ${s.period ? `${s.period.from} to ${s.period.to}` : "all"}`);
 }
-export const resetSettings = () => localStorage.removeItem(TKEY);
+export const resetSettings = () => { if (localStorage.getItem(TKEY) === null) return; localStorage.removeItem(TKEY); audit("Settings reset to default", AIMS_2024.name); };
 
 // "Start fresh": empty lists (not missing keys), so initStore does not add the demo data back.
 export const startFresh = () => { resetDemo(); localStorage.setItem(KEY, "[]"); localStorage.setItem(SKEY, "[]"); };
@@ -71,6 +86,7 @@ export async function createFirstAdmin(f: RegisterForm): Promise<User> {
   const u: User = { id: `u${users().length + 1}`, username: f.username.trim(), passHash, name: f.name.trim(), email: f.email.trim(),
     role: "admin", org: f.org.trim(), location: f.location.trim(), status: "approved", trained: true, createdAt: new Date().toISOString().slice(0, 10) };
   save([...users(), u]);
+  audit("First administrator created", u.username, undefined, u.username);
   return u;
 }
 
@@ -89,6 +105,7 @@ export async function createStaff(f: StaffForm): Promise<{ user: User; tempPassw
   const user: User = { id: `u${list.length + 1}`, username: f.username.trim(), passHash, name: f.name.trim(), email: f.email.trim(),
     role: f.role, org: f.org.trim(), location: f.location.trim(), status: "approved", trained: true, createdAt: new Date().toISOString().slice(0, 10), mustChange: true };
   save([...list, user]);
+  audit("Staff account created", user.username, `role ${user.role}; must change password`);
   return { user, tempPassword };
 }
 export async function changePassword(id: string, current: string, next: string) {
@@ -100,6 +117,7 @@ export async function changePassword(id: string, current: string, next: string) 
   if (next === current) throw new Error("new password must be different");
   // shortcut: temporary passwords never expire in the demo; the backend must expire them (e.g. 7 days).
   save(list.map((x) => (x.id === id ? { ...x, passHash, mustChange: false } : x)));
+  audit("Password changed", u.username);
 }
 
 export type AuthResult = { ok: true; user: User } | { ok: false; reason: "wrong" | Exclude<AccountStatus, "approved"> };

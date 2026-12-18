@@ -1,4 +1,5 @@
-import { authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
+import { addSurvey, auditLog, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
+import { SURVEYS } from "./data/seed";
 import { AIMS_2024 } from "./logic/levels";
 import { validateRegistration } from "./logic/register";
 
@@ -103,4 +104,71 @@ test("threshold settings are saved, read back, refused when invalid, and reset",
   expect(getSettings().minSites).toBe(5);
   resetSettings();
   expect(getSettings()).toEqual(AIMS_2024);
+});
+
+describe("audit log", () => {
+  const as = (u: string) => localStorage.setItem("cw_user", u);
+  test("account decisions are logged with who, what and when, newest first", () => {
+    as("admin1");
+    const maria = users().find((u) => u.username === "maria.santos")!.id;
+    setStatus(maria, "approved");
+    setStatus(maria, "deactivated");
+    const [last, first] = auditLog();
+    expect(first).toMatchObject({ user: "admin1", action: "Account approved", target: "maria.santos" });
+    expect(last).toMatchObject({ action: "Account deactivated", target: "maria.santos" });
+    expect(Date.parse(last.at)).not.toBeNaN();
+  });
+  test("a refused change is not logged", () => {
+    as("admin1");
+    expect(() => setStatus(users().find((u) => u.role === "admin")!.id, "deactivated")).toThrow();
+    expect(auditLog()).toEqual([]);
+  });
+  test("staff creation and password change are logged without any password", async () => {
+    as("admin1");
+    const { user, tempPassword } = await createStaff(staff);
+    as("juan.cruz");
+    await changePassword(user.id, tempPassword, "newpass123");
+    expect(auditLog().map((e) => e.action)).toEqual(["Password changed", "Staff account created"]);
+    expect(auditLog()[1].details).toMatch(/analyst/);
+    expect(JSON.stringify(auditLog())).not.toMatch(new RegExp(`${tempPassword}|newpass123`));
+  });
+  test("settings saved and reset are logged with the set name", () => {
+    as("analyst1");
+    saveSettings({ ...AIMS_2024, name: "SBPS 2027", limits: [0.11, 0.22, 1] });
+    resetSettings();
+    expect(auditLog().map((e) => [e.user, e.action, e.target])).toEqual([
+      ["analyst1", "Settings reset to default", AIMS_2024.name], ["analyst1", "Settings saved", "SBPS 2027"]]);
+  });
+  test("registration, reject and reactivate are logged with the right labels", async () => {
+    await register(good);
+    as("admin1");
+    const id = (n: string) => users().find((u) => u.username === n)!.id;
+    setStatus(id("ana.reyes"), "rejected");
+    setStatus(id("pamo1"), "deactivated");
+    setStatus(id("pamo1"), "approved");
+    expect(auditLog().map((e) => [e.user, e.action, e.target]).reverse()).toEqual([
+      ["ana.reyes", "Registration submitted", "ana.reyes"], ["admin1", "Account rejected", "ana.reyes"],
+      ["admin1", "Account deactivated", "pamo1"], ["admin1", "Account reactivated", "pamo1"]]);
+  });
+  test("a damaged log never blocks or undoes a change", () => {
+    as("admin1");
+    localStorage.setItem("cw_audit", "{not json");
+    expect(auditLog()).toEqual([]);
+    setStatus(users().find((u) => u.username === "maria.santos")!.id, "approved");
+    expect(users().find((u) => u.username === "maria.santos")!.status).toBe("approved");
+  });
+  test("reset without a saved set logs nothing; no signed-in user shows as unknown", () => {
+    resetSettings();
+    expect(auditLog()).toEqual([]);
+    localStorage.removeItem("cw_user");
+    addSurvey({ ...SURVEYS[0], status: "Created" });
+    expect(auditLog()[0].user).toBe("unknown");
+  });
+  test("first administrator and new surveys are logged", async () => {
+    startFresh();
+    await createFirstAdmin(first);
+    as("head");
+    const s = addSurvey({ ...SURVEYS[0], status: "Created" });
+    expect(auditLog().map((e) => [e.user, e.action, e.target])).toEqual([["head", "Survey created", s.id], ["head", "First administrator created", "head"]]);
+  });
 });
