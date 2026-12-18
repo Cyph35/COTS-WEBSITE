@@ -4,6 +4,7 @@ export type AccountStatus = "pending" | "approved" | "rejected" | "deactivated";
 export interface User {
   id: string; username: string; passHash: string; name: string; email: string;
   role: Role; org: string; location: string; status: AccountStatus; trained: boolean; createdAt: string;
+  mustChange?: boolean; // set for staff accounts made with a temporary password
 }
 /** Plain demo logins, shown only for the "tap to fill" buttons. Real accounts never appear here. */
 export const DEMO_LOGINS = [

@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import ChangePassword from "./pages/ChangePassword";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { users } from "./store";
 import { AuthProvider, useAuth } from "./auth";
@@ -21,9 +22,11 @@ function Home() {
 function Private({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
   useLocation();
-  const active = !!user && users().some((u) => u.id === user.id && u.status === "approved");
-  useEffect(() => { if (user && !active) logout(); }, [user, active, logout]);
-  return active ? <>{children}</> : user ? null : <Navigate to="/login" replace />;
+  const [, refresh] = useState(0);
+  const me = user && users().find((u) => u.id === user.id && u.status === "approved");
+  useEffect(() => { if (user && !me) logout(); }, [user, me, logout]);
+  if (me?.mustChange) return <ChangePassword onDone={() => refresh((n) => n + 1)} />;
+  return me ? <>{children}</> : user ? null : <Navigate to="/login" replace />;
 }
 function Allow({ roles, children }: { roles: Role[]; children: React.ReactNode }) {
   const { user } = useAuth();

@@ -49,6 +49,34 @@ export function setStatus(id: string, status: AccountStatus) {
 }
 export const isLastAdmin = (u: User, list = users()) => u.role === "admin" && u.status === "approved" && list.filter((x) => x.role === "admin" && x.status === "approved").length === 1;
 
+// Staff (pamo, analyst, admin) are never self-registered: an admin creates them with a one-time random password.
+export type StaffForm = { name: string; email: string; org: string; location: string; username: string; role: Role };
+const STAFF_ROLES: Role[] = ["pamo", "analyst", "admin"];
+const ALNUM = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"; // no 0/O, 1/l/I: read aloud or copied by hand
+const tempPw = () => [...crypto.getRandomValues(new Uint32Array(12))].map((n) => ALNUM[n % ALNUM.length]).join("");
+export async function createStaff(f: StaffForm): Promise<{ user: User; tempPassword: string }> {
+  if (!STAFF_ROLES.includes(f.role)) throw new Error("role must be pamo, analyst or admin");
+  if (!/^[a-z0-9._-]{3,30}$/i.test(f.username.trim())) throw new Error("username: 3 to 30 letters, numbers, dot, dash or underscore");
+  const tempPassword = tempPw(), passHash = await sha256(tempPassword);
+  // Read and check after the await, so two quick submits cannot both save.
+  if (usernameTaken(f.username)) throw new Error("username taken");
+  const list = users();
+  const user: User = { id: `u${list.length + 1}`, username: f.username.trim(), passHash, name: f.name.trim(), email: f.email.trim(),
+    role: f.role, org: f.org.trim(), location: f.location.trim(), status: "approved", trained: true, createdAt: new Date().toISOString().slice(0, 10), mustChange: true };
+  save([...list, user]);
+  return { user, tempPassword };
+}
+export async function changePassword(id: string, current: string, next: string) {
+  const [curHash, passHash] = await Promise.all([sha256(current), sha256(next)]);
+  const list = users(), u = list.find((x) => x.id === id);
+  if (!u || u.passHash !== curHash) throw new Error("current password is wrong");
+  if (u.status !== "approved") throw new Error("account not active");
+  if (next.length < 8) throw new Error("use at least 8 characters");
+  if (next === current) throw new Error("new password must be different");
+  // shortcut: temporary passwords never expire in the demo; the backend must expire them (e.g. 7 days).
+  save(list.map((x) => (x.id === id ? { ...x, passHash, mustChange: false } : x)));
+}
+
 export type AuthResult = { ok: true; user: User } | { ok: false; reason: "wrong" | Exclude<AccountStatus, "approved"> };
 export async function authenticate(username: string, password: string): Promise<AuthResult> {
   const u = users().find((x) => x.username.toLowerCase() === username.trim().toLowerCase());

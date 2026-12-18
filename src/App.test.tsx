@@ -12,3 +12,17 @@ test("a signed-in user who is deactivated is signed out at the next page change"
   expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
   expect(localStorage.getItem("cw_user")).toBeNull();
 });
+
+test("a user who must change the password sees only the change-password page until done", async () => {
+  const { createStaff } = await import("./store");
+  const { tempPassword } = await createStaff({ name: "Juan Cruz", email: "j@example.org", org: "PAMO", location: "Alabel", username: "juan.cruz", role: "pamo" });
+  localStorage.setItem("cw_user", "juan.cruz");
+  render(<App />);
+  expect(await screen.findByRole("heading", { name: "Set your password" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: /Surveys/ })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Temporary password"), { target: { value: tempPassword } });
+  fireEvent.change(screen.getByLabelText(/^New password/), { target: { value: "newpass123" } });
+  fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "newpass123" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save password" }));
+  expect(await screen.findByRole("heading", { name: "Surveys" })).toBeTruthy();
+});

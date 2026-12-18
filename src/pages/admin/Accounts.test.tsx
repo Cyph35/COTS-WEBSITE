@@ -37,3 +37,24 @@ test("a stale button shows an error instead of failing silently", () => {
   expect(screen.getByRole("alert").textContent).toMatch(/changed elsewhere/);
   expect(row("PAMO Officer (demo)").getByText("Deactivated")).toBeTruthy();
 });
+
+test("admin adds a staff account and sees the temporary password once", async () => {
+  mount();
+  fireEvent.click(screen.getByRole("button", { name: "Add staff account" }));
+  const set = (l: string, v: string) => fireEvent.change(screen.getByLabelText(l), { target: { value: v } });
+  set("Full name", "Juan Cruz"); set("Email", "juan@example.org"); set("Organization", "PAMO"); set("Municipality", "Alabel"); set("Username", "juan.cruz"); set("Role", "analyst");
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  const pw = (await screen.findByTestId("temp-password")).textContent!;
+  expect(pw).toMatch(/^[A-Za-z0-9]{12}$/);
+  expect(row("Juan Cruz").getByText("SBPS analyst")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
+  expect(screen.queryByTestId("temp-password")).toBeNull();
+});
+
+test("staff form shows errors and creates nothing when empty", () => {
+  mount();
+  fireEvent.click(screen.getByRole("button", { name: "Add staff account" }));
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  expect(screen.getAllByRole("alert").length).toBeGreaterThan(3);
+  expect(users()).toHaveLength(6);
+});

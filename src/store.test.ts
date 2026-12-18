@@ -1,4 +1,4 @@
-import { authenticate, initStore, register, setStatus, usernameTaken, users } from "./store";
+import { authenticate, changePassword, createStaff, initStore, register, setStatus, usernameTaken, users } from "./store";
 import { validateRegistration } from "./logic/register";
 
 const good = { name: "Ana Reyes", email: "ana@example.org", org: "Independent", location: "Glan", username: "ana.reyes", password: "longenough1", confirm: "longenough1" };
@@ -45,4 +45,33 @@ test("with two active admins one can be deactivated, then the other is the last"
   localStorage.setItem("cw_users", JSON.stringify([...list, { ...a1, id: "u99", username: "admin2" }]));
   setStatus("u99", "deactivated");
   expect(() => setStatus(a1.id, "deactivated")).toThrow(/last active admin/);
+});
+const staff = { name: "Juan Cruz", email: "juan@example.org", org: "PAMO", location: "Alabel", username: "juan.cruz", role: "analyst" as const };
+test("createStaff makes an active account that must change its random temporary password", async () => {
+  const { user, tempPassword } = await createStaff(staff);
+  expect(tempPassword).toMatch(/^[A-Za-z0-9]{12}$/);
+  expect(user).toMatchObject({ role: "analyst", status: "approved", mustChange: true });
+  expect(JSON.stringify(users())).not.toContain(tempPassword);
+  expect((await authenticate("juan.cruz", tempPassword)).ok).toBe(true);
+  await expect(createStaff(staff)).rejects.toThrow(/taken/);
+  await expect(createStaff({ ...staff, username: "x2", role: "volunteer" as never })).rejects.toThrow(/role/);
+});
+test("changePassword checks the old one, refuses the same, and clears mustChange", async () => {
+  const { user, tempPassword } = await createStaff(staff);
+  await expect(changePassword(user.id, "wrong", "newpass123")).rejects.toThrow(/current/);
+  await expect(changePassword(user.id, tempPassword, tempPassword)).rejects.toThrow(/different/);
+  await changePassword(user.id, tempPassword, "newpass123");
+  expect(users().find((u) => u.id === user.id)!.mustChange).toBe(false);
+  expect((await authenticate("juan.cruz", "newpass123")).ok).toBe(true);
+});
+test("two quick createStaff calls with one username make one account", async () => {
+  const r = await Promise.allSettled([createStaff(staff), createStaff(staff)]);
+  expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+  expect(users().filter((u) => u.username === "juan.cruz")).toHaveLength(1);
+  await expect(createStaff({ ...staff, username: "bad name" })).rejects.toThrow(/username/);
+});
+test("a deactivated user cannot change the password", async () => {
+  const { user, tempPassword } = await createStaff(staff);
+  setStatus(user.id, "deactivated");
+  await expect(changePassword(user.id, tempPassword, "newpass123")).rejects.toThrow(/not active/);
 });
