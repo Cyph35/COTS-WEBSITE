@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Waves, LogIn, UserPlus, CircleCheck, Clock } from "lucide-react";
 import { useAuth } from "../auth";
 import { DEMO_LOGINS } from "../data/seed";
+import { startFresh } from "../store";
 import { BRAND } from "../branding";
 import PhotoHero from "../PhotoHero";
 import { register, usernameTaken } from "../store";
@@ -108,6 +109,9 @@ export default function Login() {
                       className="rounded-lg border border-slate-300 bg-white px-2 text-sm hover:bg-slate-50">{a.label}</button>
                   ))}
                 </div>
+                <button type="button" className="mt-3 text-xs text-muted underline"
+                  onClick={() => { if (confirm("Remove all demo accounts and surveys from this browser and start with an empty system?")) { startFresh(); location.assign("/"); } }}>
+                  Start fresh (no demo data)</button>
               </div>
             )}
           </>)}

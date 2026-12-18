@@ -1,4 +1,4 @@
-import { authenticate, changePassword, createStaff, initStore, register, setStatus, usernameTaken, users } from "./store";
+import { authenticate, changePassword, createFirstAdmin, createStaff, initStore, needsFirstAdmin, register, setStatus, startFresh, usernameTaken, users } from "./store";
 import { validateRegistration } from "./logic/register";
 
 const good = { name: "Ana Reyes", email: "ana@example.org", org: "Independent", location: "Glan", username: "ana.reyes", password: "longenough1", confirm: "longenough1" };
@@ -74,4 +74,22 @@ test("a deactivated user cannot change the password", async () => {
   const { user, tempPassword } = await createStaff(staff);
   setStatus(user.id, "deactivated");
   await expect(changePassword(user.id, tempPassword, "newpass123")).rejects.toThrow(/not active/);
+});
+const first = { name: "Office Head", email: "head@example.org", org: "PAMO", location: "Alabel", username: "head", password: "headpass1", confirm: "headpass1" };
+test("start fresh leaves no accounts and no surveys, even after initStore", async () => {
+  expect(needsFirstAdmin()).toBe(false);
+  startFresh(); await initStore();
+  expect(users()).toEqual([]);
+  expect(localStorage.getItem("cw_surveys")).toBe("[]");
+  expect(needsFirstAdmin()).toBe(true);
+});
+test("createFirstAdmin works only while no admin exists", async () => {
+  await expect(createFirstAdmin(first)).rejects.toThrow(/already/);
+  startFresh();
+  const u = await createFirstAdmin(first);
+  expect(u).toMatchObject({ role: "admin", status: "approved" });
+  expect(u.mustChange).toBeFalsy();
+  expect((await authenticate("head", "headpass1")).ok).toBe(true);
+  expect(needsFirstAdmin()).toBe(false);
+  await expect(createFirstAdmin({ ...first, username: "head2" })).rejects.toThrow(/already/);
 });

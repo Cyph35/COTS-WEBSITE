@@ -1,5 +1,5 @@
 import { SEED_USERS, SURVEYS, type AccountStatus, type Role, type Survey, type User } from "./data/seed";
-import type { RegisterForm } from "./logic/register";
+import { validateRegistration, type RegisterForm } from "./logic/register";
 
 // shortcut: browser-only store (localStorage) and client-side SHA-256, because the real backend is a separate project.
 // Upgrade: server API with salted slow hashing (argon2/bcrypt); this file is the only place that touches accounts.
@@ -48,6 +48,21 @@ export function setStatus(id: string, status: AccountStatus) {
   save(list.map((x) => (x.id === id ? { ...x, status } : x)));
 }
 export const isLastAdmin = (u: User, list = users()) => u.role === "admin" && u.status === "approved" && list.filter((x) => x.role === "admin" && x.status === "approved").length === 1;
+
+// "Start fresh": empty lists (not missing keys), so initStore does not add the demo data back.
+export const startFresh = () => { resetDemo(); localStorage.setItem(KEY, "[]"); localStorage.setItem(SKEY, "[]"); };
+export const needsFirstAdmin = () => !users().some((u) => u.role === "admin");
+// Only possible while no admin exists at all; afterwards admins are created from the Accounts page.
+export async function createFirstAdmin(f: RegisterForm): Promise<User> {
+  if (!needsFirstAdmin()) throw new Error("an administrator already exists");
+  if (Object.keys(validateRegistration(f, usernameTaken)).length) throw new Error("invalid form");
+  const passHash = await sha256(f.password);
+  if (!needsFirstAdmin()) throw new Error("an administrator already exists"); // re-check after the await
+  const u: User = { id: `u${users().length + 1}`, username: f.username.trim(), passHash, name: f.name.trim(), email: f.email.trim(),
+    role: "admin", org: f.org.trim(), location: f.location.trim(), status: "approved", trained: true, createdAt: new Date().toISOString().slice(0, 10) };
+  save([...users(), u]);
+  return u;
+}
 
 // Staff (pamo, analyst, admin) are never self-registered: an admin creates them with a one-time random password.
 export type StaffForm = { name: string; email: string; org: string; location: string; username: string; role: Role };

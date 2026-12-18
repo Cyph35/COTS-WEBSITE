@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import ChangePassword from "./pages/ChangePassword";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { users } from "./store";
+import { needsFirstAdmin, users } from "./store";
+import FirstAdmin from "./pages/FirstAdmin";
 import { AuthProvider, useAuth } from "./auth";
 import Layout from "./Layout";
 import Login from "./pages/Login";
@@ -18,6 +19,11 @@ function Home() {
   return useRole().user?.role === "volunteer" ? <p className="text-muted">Volunteer screens are built in a later step.</p> : <Overview />;
 }
 
+// No administrator yet: nothing else is reachable until one is created. useAuth re-renders this after sign-in.
+function FirstRun({ children }: { children: React.ReactNode }) {
+  useAuth();
+  return needsFirstAdmin() ? <FirstAdmin /> : <>{children}</>;
+}
 // Re-reads the account on every page change, so a user deactivated while signed in is signed out.
 function Private({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
@@ -34,7 +40,7 @@ function Allow({ roles, children }: { roles: Role[]; children: React.ReactNode }
 }
 export default function App() {
   return (
-    <AuthProvider><BrowserRouter><Routes>
+    <AuthProvider><BrowserRouter><FirstRun><Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<Private><Layout /></Private>}>
         <Route path="/" element={<Home />} />
@@ -44,6 +50,6 @@ export default function App() {
         <Route path="/surveys/:id" element={<Allow roles={["pamo", "analyst", "admin"]}><SurveyPage /></Allow>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes></BrowserRouter></AuthProvider>
+    </Routes></FirstRun></BrowserRouter></AuthProvider>
   );
 }

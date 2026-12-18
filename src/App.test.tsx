@@ -26,3 +26,16 @@ test("a user who must change the password sees only the change-password page unt
   fireEvent.click(screen.getByRole("button", { name: "Save password" }));
   expect(await screen.findByRole("heading", { name: "Surveys" })).toBeTruthy();
 });
+
+test("with no accounts every page shows the first-administrator screen; creating one signs in", async () => {
+  const { startFresh } = await import("./store");
+  startFresh();
+  render(<App />);
+  expect(await screen.findByRole("heading", { name: "Create the first administrator" })).toBeTruthy();
+  const set = (l: RegExp, v: string) => fireEvent.change(screen.getByLabelText(l), { target: { value: v } });
+  set(/^Full name/, "Office Head"); set(/^Email/, "head@example.org"); set(/^Organization/, "PAMO"); set(/^Municipality/, "Alabel");
+  set(/^Username/, "head"); set(/^Password/, "headpass1"); set(/^Confirm password/, "headpass1");
+  fireEvent.click(screen.getByRole("button", { name: "Create administrator" }));
+  expect(await screen.findByRole("heading", { name: "Surveys" })).toBeTruthy();
+  expect(screen.getAllByText("Office Head").length).toBeGreaterThan(0);
+});
