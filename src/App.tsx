@@ -1,4 +1,6 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { users } from "./store";
 import { AuthProvider, useAuth } from "./auth";
 import Layout from "./Layout";
 import Login from "./pages/Login";
@@ -15,8 +17,13 @@ function Home() {
   return useRole().user?.role === "volunteer" ? <p className="text-muted">Volunteer screens are built in a later step.</p> : <Overview />;
 }
 
+// Re-reads the account on every page change, so a user deactivated while signed in is signed out.
 function Private({ children }: { children: React.ReactNode }) {
-  return useAuth().user ? <>{children}</> : <Navigate to="/login" replace />;
+  const { user, logout } = useAuth();
+  useLocation();
+  const active = !!user && users().some((u) => u.id === user.id && u.status === "approved");
+  useEffect(() => { if (user && !active) logout(); }, [user, active, logout]);
+  return active ? <>{children}</> : user ? null : <Navigate to="/login" replace />;
 }
 function Allow({ roles, children }: { roles: Role[]; children: React.ReactNode }) {
   const { user } = useAuth();

@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AREAS, type SurveyStatus } from "../data/seed";
 import { TierBadge } from "../levelStyle";
@@ -13,15 +12,16 @@ const td = "px-4 py-3";
 // Filters live in the URL so Back and shared links keep them.
 export default function Surveys() {
   const [q, setQ] = useSearchParams();
-  const status = q.get("status") ?? "", site = q.get("site") ?? "";
-  const all = useMemo(() => surveys(), []);
+  // Unknown URL values fall back to "All", so the dropdowns always match the table.
+  const status = STATUSES.find((s) => s === q.get("status")) ?? "", site = AREAS.find((a) => a.id === q.get("site"))?.id ?? "";
+  const all = surveys();
   const rows = all.filter((s) => (!status || s.status === status) && (!site || s.areaId === site)).sort((a, b) => b.date.localeCompare(a.date));
   const set = (k: string, v: string) => { const n = new URLSearchParams(q); if (v) n.set(k, v); else n.delete(k); setQ(n, { replace: true }); };
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <div><h1 className="text-xl font-semibold">Surveys</h1>
-        <p className="mt-0.5 text-sm text-muted">{rows.length} of {all.length} surveys</p></div>
+        <p aria-live="polite" className="mt-0.5 text-sm text-muted">{rows.length} of {all.length} surveys</p></div>
 
       <div className="flex flex-wrap gap-4">
         <Field label="Status"><select className={`${inputCls} h-9 w-48`} value={status} onChange={(e) => set("status", e.target.value)}>
@@ -31,9 +31,9 @@ export default function Surveys() {
       </div>
 
       <section className="card overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-line bg-slate-50"><tr><th className={th}>Survey</th><th className={th}>Date</th><th className={th}>Site</th><th className={th}>Municipality</th>
-            <th className={th}>Tier</th><th className={`${th} text-right`}>COTS</th><th className={`${th} text-right`}>Area</th><th className={th}>Status</th></tr></thead>
+        <table aria-label="Surveys" className="w-full text-left text-sm">
+          <thead className="border-b border-line bg-slate-50"><tr>{["Survey", "Date", "Site", "Municipality", "Tier", "COTS", "Area", "Status"].map((h) =>
+            <th key={h} scope="col" className={`${th} ${h === "COTS" || h === "Area" ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-line">
             {rows.length === 0 && <tr><td colSpan={8} className={`${td} text-muted`}>No surveys match these filters.</td></tr>}
             {rows.map((s) => { const a = AREAS.find((x) => x.id === s.areaId);

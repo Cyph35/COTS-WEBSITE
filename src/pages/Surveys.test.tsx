@@ -21,3 +21,9 @@ test("status and site filters narrow the rows, together and from the URL", () =>
   fireEvent.change(screen.getByLabelText("Status"), { target: { value: "Rejected" } });
   expect(screen.getByText("No surveys match these filters.")).toBeTruthy();
 });
+
+test("full order is newest first, and unknown URL values fall back to All", () => {
+  mount("/surveys?status=Bogus&site=zz");
+  expect(ids()).toEqual(["sv08", "sv10", "sv06", "sv04", "sv07", "sv01", "sv03", "sv05", "sv11", "sv09", "sv02"]);
+  expect((screen.getByLabelText("Status") as HTMLSelectElement).value).toBe("");
+});

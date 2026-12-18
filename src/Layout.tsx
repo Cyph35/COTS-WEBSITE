@@ -32,7 +32,7 @@ export default function Layout() {
   return (
     <div className="min-h-screen md:flex">
       {/* Sticky, screen-high sidebar: otherwise long pages push the account block and Sign out below the screen. */}
-      <aside className="hidden w-60 shrink-0 flex-col overflow-y-auto border-r border-line bg-white p-3 md:sticky md:top-0 md:flex md:h-screen">
+      <aside className="hidden w-60 shrink-0 flex-col overflow-y-auto border-r border-line bg-white p-3 md:sticky md:top-0 md:flex md:h-dvh">
         <div className="px-3 pb-5 pt-2">{brand}</div>{menu}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">

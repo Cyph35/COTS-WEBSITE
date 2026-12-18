@@ -37,10 +37,13 @@ export async function register(f: RegisterForm): Promise<User> {
   return u;
 }
 
+// shortcut: demo-only enforcement (browser storage can be edited); the real backend must repeat these checks with the caller's role.
+const NEXT: Record<AccountStatus, AccountStatus[]> = { pending: ["approved", "rejected"], approved: ["deactivated"], deactivated: ["approved"], rejected: [] };
 // Accounts are never deleted, only deactivated. The last active admin cannot be switched off, or nobody could manage accounts.
 export function setStatus(id: string, status: AccountStatus) {
   const list = users(), u = list.find((x) => x.id === id);
   if (!u) throw new Error("no such account");
+  if (!NEXT[u.status].includes(status)) throw new Error(`${u.status} to ${status} not allowed`);
   if (status !== "approved" && isLastAdmin(u, list)) throw new Error("last active admin");
   save(list.map((x) => (x.id === id ? { ...x, status } : x)));
 }

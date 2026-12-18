@@ -31,6 +31,18 @@ test("deactivated account cannot sign in; reactivated can", async () => {
 test("the last active admin cannot be deactivated or rejected", () => {
   const id = users().find((u) => u.role === "admin")!.id;
   expect(() => setStatus(id, "deactivated")).toThrow(/last active admin/);
-  expect(() => setStatus(id, "rejected")).toThrow(/last active admin/);
+  expect(() => setStatus(id, "rejected")).toThrow(/not allowed/);
   expect(users().find((u) => u.id === id)!.status).toBe("approved");
+});
+test("setStatus only allows the four account transitions", () => {
+  const id = users().find((u) => u.username === "maria.santos")!.id;
+  expect(() => setStatus(id, "deactivated")).toThrow(/not allowed/);
+  setStatus(id, "rejected");
+  expect(() => setStatus(id, "approved")).toThrow(/not allowed/);
+});
+test("with two active admins one can be deactivated, then the other is the last", () => {
+  const list = users(), a1 = list.find((u) => u.role === "admin")!;
+  localStorage.setItem("cw_users", JSON.stringify([...list, { ...a1, id: "u99", username: "admin2" }]));
+  setStatus("u99", "deactivated");
+  expect(() => setStatus(a1.id, "deactivated")).toThrow(/last active admin/);
 });
