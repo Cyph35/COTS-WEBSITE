@@ -32,11 +32,11 @@ export default function Layout() {
   return (
     <div className="min-h-screen md:flex">
       {/* Sticky, screen-high sidebar: otherwise long pages push the account block and Sign out below the screen. */}
-      <aside className="hidden w-60 shrink-0 flex-col overflow-y-auto border-r border-line bg-white p-3 md:sticky md:top-0 md:flex md:h-dvh">
+      <aside className="hidden w-60 print:hidden! shrink-0 flex-col overflow-y-auto border-r border-line bg-white p-3 md:sticky md:top-0 md:flex md:h-dvh">
         <div className="px-3 pb-5 pt-2">{brand}</div>{menu}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-line bg-white px-4 py-1.5 md:px-8">
+        <header className="print:hidden flex items-center justify-between border-b border-line bg-white px-4 py-1.5 md:px-8">
           <button className="rounded-md px-2 md:hidden" aria-label="Open menu" onClick={() => setOpen(true)}><Menu /></button>
           <div className="hidden text-sm text-muted md:block">{user.org}</div>
           <span className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Demo data</span>

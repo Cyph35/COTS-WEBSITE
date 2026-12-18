@@ -55,6 +55,7 @@ export interface Survey {
   // Usernames, for the rule that an analyst never reviews a survey they uploaded or edited in Draft.
   uploadedBy?: string; editedBy?: string[];
   frames?: Frame[]; // Draft frames, saved once Draft is opened
+  report?: { by: string; at: string; rows?: [string, string][] }; // PDF and CSV generated; tier A becomes Official
   review?: { by: string; at: string; decision: "Approved" | "Rejected"; remarks: string };
   segments?: number[]; // tier A: COTS in each complete 2,000 m2 tow segment; cots minus their sum = the leftover piece
   pathM?: number; // tier B: path length only (no area, density or level)

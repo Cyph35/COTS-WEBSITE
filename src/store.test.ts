@@ -1,4 +1,4 @@
-import { addSurvey, auditLog, editBox, resetPassword, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
+import { addSurvey, auditLog, editBox, generateReports, resetPassword, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
 import { SURVEYS } from "./data/seed";
 import { AIMS_2024 } from "./logic/levels";
 import { validateRegistration } from "./logic/register";
@@ -301,4 +301,41 @@ describe("admin password reset", () => {
     await expect(resetPassword(id("maria.santos"))).rejects.toThrow(/active or deactivated/);
     await expect(resetPassword("nope")).rejects.toThrow(/not found/);
   });
+});
+
+describe("survey reports", () => {
+  const as = (u: string) => localStorage.setItem("cw_user", u);
+  const one = (id: string) => surveys().find((s) => s.id === id)!;
+  const approve = () => { as("analyst1"); reviewSurvey("sv08", "Approved", ""); };
+  test("generating reports makes an approved tier A survey Official and logs it", () => {
+    approve();
+    generateReports("sv08");
+    expect(one("sv08").status).toBe("Official");
+    expect(one("sv08").report).toMatchObject({ by: "analyst1" });
+    expect(auditLog()[0]).toMatchObject({ action: "Reports generated", target: "sv08", details: "Official" });
+  });
+  test("tier B and C stay Approved (unverified) but get a report", () => {
+    as("analyst1");
+    generateReports("sv04");
+    expect(one("sv04").status).toBe("Approved");
+    expect(one("sv04").report).toBeTruthy();
+  });
+  test("only an active analyst, only Approved surveys, only once", () => {
+    approve();
+    for (const u of ["pamo1", "admin1"]) { as(u); expect(() => generateReports("sv08")).toThrow(/analyst/); }
+    as("analyst1");
+    expect(() => generateReports("sv10")).toThrow(/Approved/);
+    generateReports("sv08");
+    expect(() => generateReports("sv08")).toThrow(/Approved|already/);
+  });
+});
+
+test("a generated report is a snapshot: later settings changes do not alter it", () => {
+  localStorage.setItem("cw_user", "analyst1");
+  reviewSurvey("sv08", "Approved", "");
+  generateReports("sv08");
+  const before = surveys().find((s) => s.id === "sv08")!.report!.rows!;
+  saveSettings({ ...getSettings(), name: "Stricter set", limits: [0.05, 0.1, 0.5] });
+  expect(surveys().find((s) => s.id === "sv08")!.report!.rows).toEqual(before);
+  expect(before.find(([k]) => k === "Threshold set")![1]).toBe(AIMS_2024.name);
 });

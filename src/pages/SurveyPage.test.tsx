@@ -45,3 +45,12 @@ test("PAMO opens Draft from the survey page", () => {
   fireEvent.click(screen.getByRole("button", { name: "Open Draft" }));
   expect(surveys().find((s) => s.id === "sv08")!.status).toBe("Editing");
 });
+
+test("analyst generates reports for an Approved survey and lands on the report", () => {
+  URL.createObjectURL = vi.fn(() => "blob:x"); URL.revokeObjectURL = vi.fn();
+  localStorage.setItem("cw_user", "analyst1");
+  render(<AuthProvider><MemoryRouter initialEntries={["/surveys/sv04"]}><Routes><Route path="/surveys/:id" element={<SurveyPage />} /><Route path="/surveys/:id/report" element={<p>report page</p>} /></Routes></MemoryRouter></AuthProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Generate reports" }));
+  expect(surveys().find((s) => s.id === "sv04")!.report).toBeTruthy();
+  expect(screen.getByText("report page")).toBeTruthy();
+});

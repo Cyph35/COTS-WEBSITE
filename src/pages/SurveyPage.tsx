@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth";
 import { AREAS } from "../data/seed";
 import { TierBadge } from "../levelStyle";
-import { isOwnSurvey, openDraft, reviewSurvey, surveys } from "../store";
+import { generateReports, isOwnSurvey, openDraft, reviewSurvey, surveys } from "../store";
+import { downloadCsv } from "./ReportPage";
 import { Field, inputCls } from "../ui";
 
 const btn = "h-9 rounded-md px-4 text-sm font-semibold";
@@ -19,6 +20,7 @@ function Survey({ id }: { id?: string }) {
   const [remarks, setRemarks] = useState("");
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  const [reportError, setReportError] = useState("");
   const head = useRef<HTMLHeadingElement>(null);
   if (!s) return <p>Survey not found. <Link className="text-brand underline" to="/">Back to Overview</Link></p>;
   const d = s.details;
@@ -30,6 +32,12 @@ function Survey({ id }: { id?: string }) {
   ];
   const waiting = s.status === "Pending Review";
   const canEdit = (me?.role === "pamo" || me?.role === "analyst") && (waiting || s.status === "Editing");
+  const report = () => {
+    try { generateReports(s.id); } catch (e) { setReportError((e as Error).message); return; }
+    const next = surveys().find((x) => x.id === s.id);
+    setS(next);
+    try { if (next) downloadCsv(next); nav(`/surveys/${s.id}/report`); } catch { setReportError("Report saved, but the CSV download failed. Use Download CSV."); }
+  };
   const draft = () => { try { openDraft(s.id); nav(`/surveys/${s.id}/draft`); } catch (e) { setError((e as Error).message); } };
   const own = !!me && isOwnSurvey(s, me);
   const decide = (decision: "Approved" | "Rejected") => {
@@ -49,6 +57,12 @@ function Survey({ id }: { id?: string }) {
       <p role="status" className="text-sm font-medium text-emerald-700">{done}</p>
       <div className="card divide-y divide-line">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 px-5 py-3 text-sm"><span className="text-muted">{k}</span><span className="text-right font-medium">{v}</span></div>)}</div>
       {note && <p className="text-sm text-muted">{note}</p>}
+      {s.report ? <div className="flex flex-wrap gap-2"><Link className="h-9 rounded-md border border-brand px-4 py-2 text-sm font-semibold text-brand hover:bg-teal-50" to={`/surveys/${s.id}/report`}>View report (PDF)</Link>
+          <button className="h-9 rounded-md border border-slate-300 px-4 text-sm font-medium hover:bg-slate-50" onClick={() => downloadCsv(s)}>Download CSV</button></div>
+        : me?.role === "analyst" && s.status === "Approved" && <div className="flex flex-wrap items-center gap-3"><button className="h-9 rounded-md bg-brand px-4 text-sm font-semibold text-white" onClick={report}>Generate reports</button>
+          <span className="text-sm text-muted">{s.tier === "A" ? "Creates the PDF and CSV and makes the survey Official." : "Creates the PDF and CSV. Tier B and C stay approved but unverified."}</span>
+</div>}
+      {reportError && <p role="alert" className="text-sm text-red-700">{reportError}</p>}
       {canEdit && <div className="flex flex-wrap items-center gap-3"><button className="h-9 rounded-md border border-brand px-4 text-sm font-semibold text-brand hover:bg-teal-50" onClick={draft}>{s.status === "Editing" ? "Continue Draft" : "Open Draft"}</button>
         <span className="text-sm text-muted">Correct the count by adding or removing boxes on sampled frames.</span></div>}
       {me?.role === "analyst" && waiting && (own

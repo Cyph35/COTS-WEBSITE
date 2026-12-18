@@ -2,6 +2,7 @@ import { SEED_USERS, SURVEYS, type AccountStatus, type Role, type Survey, type U
 import { validateRegistration, type RegisterForm } from "./logic/register";
 import { AIMS_2024, validateSet, type ThresholdSet } from "./logic/levels";
 import { demoFrames, recount, validBox, type Box } from "./logic/draft";
+import { surveyReport } from "./logic/report";
 
 // shortcut: browser-only store (localStorage) and client-side SHA-256, because the real backend is a separate project.
 // Upgrade: server API with salted slow hashing (argon2/bcrypt); this file is the only place that touches accounts.
@@ -53,6 +54,21 @@ export function reviewSurvey(id: string, decision: "Approved" | "Rejected", rema
   if (decision === "Rejected" && !r) throw new Error("Give remarks: say why the survey is rejected.");
   localStorage.setItem(SKEY, JSON.stringify(list.map((x) => (x.id === id ? { ...x, status: decision, review: { by: me.username, at: new Date().toISOString(), decision, remarks: r } } : x))));
   audit(decision === "Approved" ? "Survey approved" : "Survey rejected", id, r || undefined);
+}
+
+// Manuscript: approved surveys become Official once their PDF and CSV reports are generated; tier B and C stay Approved (unverified).
+export function generateReports(id: string) {
+  const me = users().find((u) => u.username === localStorage.getItem("cw_user") && u.role === "analyst" && u.status === "approved");
+  if (!me) throw new Error("Only an active analyst can generate reports.");
+  const s = surveys().find((x) => x.id === id);
+  if (!s) throw new Error("Survey not found.");
+  if (s.status !== "Approved" || s.report) throw new Error("Reports are generated once, for an Approved survey.");
+  const status = s.tier === "A" ? "Official" : "Approved";
+  const done: Survey = { ...s, status, report: { by: me.username, at: new Date().toISOString() } };
+  // Snapshot: a generated report never changes when later surveys, dates or settings change.
+  const rows = surveyReport(done, surveys().map((x) => (x.id === id ? done : x)), getSettings());
+  putSurvey({ ...done, report: { ...done.report!, rows } });
+  audit("Reports generated", id, status);
 }
 
 // Draft mode (manuscript): PAMO personnel and analysts correct counts only by adding or removing boxes; each edit is logged.
