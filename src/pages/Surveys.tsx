@@ -1,0 +1,50 @@
+import { useMemo } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { AREAS, type SurveyStatus } from "../data/seed";
+import { TierBadge } from "../levelStyle";
+import { surveys } from "../store";
+import { Field, inputCls } from "../ui";
+
+export const STATUSES: SurveyStatus[] = ["Created", "Uploaded", "Processing", "Failed", "Pending Review", "Editing", "Approved", "Official", "Rejected"];
+const fmt = (d: string) => new Date(d).toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric" });
+const th = "px-4 py-2.5 text-xs font-medium uppercase tracking-wide text-muted";
+const td = "px-4 py-3";
+
+// Filters live in the URL so Back and shared links keep them.
+export default function Surveys() {
+  const [q, setQ] = useSearchParams();
+  const status = q.get("status") ?? "", site = q.get("site") ?? "";
+  const all = useMemo(() => surveys(), []);
+  const rows = all.filter((s) => (!status || s.status === status) && (!site || s.areaId === site)).sort((a, b) => b.date.localeCompare(a.date));
+  const set = (k: string, v: string) => { const n = new URLSearchParams(q); if (v) n.set(k, v); else n.delete(k); setQ(n, { replace: true }); };
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-6">
+      <div><h1 className="text-xl font-semibold">Surveys</h1>
+        <p className="mt-0.5 text-sm text-muted">{rows.length} of {all.length} surveys</p></div>
+
+      <div className="flex flex-wrap gap-4">
+        <Field label="Status"><select className={`${inputCls} h-9 w-48`} value={status} onChange={(e) => set("status", e.target.value)}>
+          <option value="">All statuses</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></Field>
+        <Field label="Site"><select className={`${inputCls} h-9 w-48`} value={site} onChange={(e) => set("site", e.target.value)}>
+          <option value="">All sites</option>{AREAS.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
+      </div>
+
+      <section className="card overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-line bg-slate-50"><tr><th className={th}>Survey</th><th className={th}>Date</th><th className={th}>Site</th><th className={th}>Municipality</th>
+            <th className={th}>Tier</th><th className={`${th} text-right`}>COTS</th><th className={`${th} text-right`}>Area</th><th className={th}>Status</th></tr></thead>
+          <tbody className="divide-y divide-line">
+            {rows.length === 0 && <tr><td colSpan={8} className={`${td} text-muted`}>No surveys match these filters.</td></tr>}
+            {rows.map((s) => { const a = AREAS.find((x) => x.id === s.areaId);
+              return (<tr key={s.id} className="hover:bg-slate-50">
+                <td className={td}><Link className="font-medium text-brand underline-offset-2 hover:underline" to={`/surveys/${s.id}`}>{s.id}</Link></td>
+                <td className={td}>{fmt(s.date)}</td><td className={`${td} font-medium`}>{a?.name ?? "–"}</td><td className={td}>{a?.municipality ?? "–"}</td>
+                <td className={td}><TierBadge tier={s.tier} /></td><td className={`${td} num text-right`}>{s.cots}</td>
+                <td className={`${td} num text-right`}>{s.areaM2 ? `${s.areaM2.toLocaleString()} m²` : "–"}</td><td className={td}>{s.status}</td></tr>); })}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  );
+}
