@@ -39,3 +39,16 @@ test("with no accounts every page shows the first-administrator screen; creating
   expect(await screen.findByRole("heading", { name: "Surveys" })).toBeTruthy();
   expect(screen.getAllByText("Office Head").length).toBeGreaterThan(0);
 });
+
+test("PAMO and administrators open Reports from the menu; volunteers do not", async () => {
+  for (const [who, ok] of [["pamo1", true], ["admin1", true], ["volunteer1", false]] as const) {
+    localStorage.setItem("cw_user", who);
+    window.history.pushState({}, "", "/reports");
+    const { unmount } = render(<App />);
+    if (ok) {
+      expect(await screen.findByRole("heading", { name: "Reports" })).toBeTruthy();
+      expect(screen.getAllByRole("link", { name: "Reports" }).length).toBeGreaterThan(0);
+    } else expect(await screen.findByText("Your role does not have access to this page.")).toBeTruthy();
+    unmount();
+  }
+});

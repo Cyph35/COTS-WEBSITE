@@ -60,8 +60,8 @@ export default function App() {
         <Route path="/accounts" element={<Allow roles={["admin"]}><Accounts /></Allow>} />
         <Route path="/sites" element={<Allow roles={["admin"]}><Areas /></Allow>} />
         <Route path="/presets" element={<Allow roles={["admin"]}><Presets /></Allow>} />
-        <Route path="/reports" element={<Allow roles={["analyst"]}><AreaReports /></Allow>} />
-        <Route path="/reports/:rid" element={<Allow roles={["analyst"]}><AreaReportView /></Allow>} />
+        <Route path="/reports" element={<Allow roles={["pamo", "analyst", "admin"]}><AreaReports /></Allow>} />
+        <Route path="/reports/:rid" element={<Allow roles={["pamo", "analyst", "admin"]}><AreaReportView /></Allow>} />
         <Route path="/surveys/:id/report" element={<Allow roles={["pamo", "analyst", "admin"]}><ReportPage /></Allow>} />
         <Route path="/surveys/:id/draft" element={<Allow roles={["pamo", "analyst"]}><DraftPage /></Allow>} />
         <Route path="/surveys/:id" element={<Allow roles={["pamo", "analyst", "admin"]}><SurveyPage /></Allow>} />

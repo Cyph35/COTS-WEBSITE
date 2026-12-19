@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../../auth";
-import { initStore } from "../../store";
+import { generateAreaReport, generateReports, initStore, reviewSurvey } from "../../store";
 import AreaReports, { AreaReportView } from "./AreaReports";
 
 vi.mock("../../LevelMap", () => ({ default: () => <div data-testid="map" /> }));
@@ -9,7 +9,7 @@ beforeEach(async () => { localStorage.clear(); await initStore(); localStorage.s
 const mount = () => render(<AuthProvider><MemoryRouter initialEntries={["/reports"]}><Routes>
   <Route path="/reports" element={<AreaReports />} /><Route path="/reports/:rid" element={<AreaReportView />} /></Routes></MemoryRouter></AuthProvider>);
 const fill = (from: string, to: string) => {
-  fireEvent.change(screen.getByLabelText(/^Area/), { target: { value: "a2" } });
+  fireEvent.change(screen.getByLabelText(/^Area/, { selector: "select" }), { target: { value: "a2" } });
   fireEvent.change(screen.getByLabelText(/^From/), { target: { value: from } });
   fireEvent.change(screen.getByLabelText(/^To/), { target: { value: to } });
   fireEvent.click(screen.getByRole("button", { name: "Generate area report" }));
@@ -31,4 +31,24 @@ test("no approved survey in the period: message, nothing saved", () => {
   fill("2025-01-01", "2025-12-31");
   expect(screen.getByRole("alert").textContent).toMatch(/no approved survey/i);
   expect(screen.getByText("No area reports yet.")).toBeTruthy();
+});
+
+test.each(["pamo1", "admin1"])("%s sees every report but cannot generate or export an area report", (who) => {
+  const r = generateAreaReport("a2", "2026-11-01", "2026-12-31");
+  reviewSurvey("sv08", "Approved", "");
+  generateReports("sv08");
+  localStorage.setItem("cw_user", who);
+  mount();
+  expect(screen.queryByRole("button", { name: "Generate area report" })).toBeNull();
+  expect(screen.getByRole("link", { name: /^sv08, Site D \(demo\)/ }).getAttribute("href")).toBe("/surveys/sv08/report");
+  fireEvent.click(screen.getByRole("link", { name: /Site B \(demo\)/ }));
+  expect(screen.getByRole("heading", { name: "Area report: Site B (demo)" })).toBeTruthy();
+  expect(screen.getByText(`Prepared by Analyst (demo) (${r.by}), SBPS analyst`, { exact: false })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Download CSV" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Print or save as PDF" })).toBeNull();
+});
+
+test("with no survey reports the page says so", () => {
+  mount();
+  expect(screen.getByText(/No survey reports yet/)).toBeTruthy();
 });

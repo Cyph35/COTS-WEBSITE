@@ -6,7 +6,7 @@ import LevelMap from "../../LevelMap";
 import { areaReportRows, type AreaReport } from "../../logic/areaReport";
 import { csvTable } from "../../logic/report";
 import { areaStats } from "../../logic/siteStats";
-import { areaReports, areas, generateAreaReport, getSettings } from "../../store";
+import { areaReports, areas, generateAreaReport, getSettings, surveys, users } from "../../store";
 import { Field, inputCls } from "../../ui";
 
 const btn = "h-9 rounded-md border border-slate-300 px-3 text-sm font-medium hover:bg-slate-50";
@@ -20,13 +20,16 @@ function downloadAreaCsv(r: AreaReport) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// Analyst page: choose an area and a period, generate the area report (UC-22), and reopen earlier ones.
+// Reports for PAMO, analysts and administrators: all may view them (Table 33); only an analyst generates and exports area reports (UC-22).
 export default function AreaReports() {
   const nav = useNavigate();
   const now = new Date();
   const [f, setF] = useState({ areaId: "", from: `${now.getFullYear()}-01-01`, to: day(now) });
   const [error, setError] = useState("");
+  const analyst = useAuth().user?.role === "analyst";
   const list = areaReports();
+  const areaList = areas();
+  const done = surveys().filter((s) => s.report).sort((a, b) => b.report!.at.localeCompare(a.report!.at));
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!f.areaId) { setError("Choose an area."); return; }
@@ -36,23 +39,31 @@ export default function AreaReports() {
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div><h1 className="text-xl font-semibold">Area reports</h1>
-        <p className="mt-0.5 text-sm text-muted">One survey area and period, from approved surveys. Tier B and C reports are marked unverified. The format is the team's own proposal.</p></div>
-      <form onSubmit={submit} className="card grid gap-3 p-5 sm:grid-cols-3" noValidate>
+      <div><h1 className="text-xl font-semibold">Reports</h1>
+        <p className="mt-0.5 text-sm text-muted">An area report covers one survey area and period, from approved surveys. A survey report covers one survey. Tier B and C are marked unverified. The format is the team's own proposal.</p></div>
+      {analyst && <form onSubmit={submit} className="card grid gap-3 p-5 sm:grid-cols-3" noValidate>
         <Field label="Area"><select className={`${inputCls} h-9`} value={f.areaId} onChange={set("areaId")}>
-          <option value="">Choose an area</option>{areas().map((a) => <option key={a.id} value={a.id}>{a.name}, {a.municipality}</option>)}</select></Field>
+          <option value="">Choose an area</option>{areaList.map((a) => <option key={a.id} value={a.id}>{a.name}, {a.municipality}</option>)}</select></Field>
         <Field label="From"><input type="date" className={`${inputCls} h-9`} value={f.from} onChange={set("from")} /></Field>
         <Field label="To"><input type="date" className={`${inputCls} h-9`} value={f.to} onChange={set("to")} /></Field>
         {error && <p role="alert" className="text-sm text-red-700 sm:col-span-3">{error}</p>}
         <div className="sm:col-span-3"><button className="h-9 rounded-md bg-brand px-4 text-sm font-semibold text-white">Generate area report</button></div>
-      </form>
+      </form>}
       <section aria-labelledby="past-h" className="space-y-2">
-        <h2 id="past-h" className="font-semibold">Earlier reports</h2>
+        <h2 id="past-h" className="font-semibold">Area reports</h2>
         {list.length ? <ul className="card divide-y divide-line">{list.map((r) => (
           <li key={r.id} className="flex flex-wrap justify-between gap-2 px-5 py-3 text-sm">
             <Link className="font-medium text-brand underline" to={`/reports/${r.id}`}>{r.header[0][1]}, {r.from} to {r.to}</Link>
             <span className="text-muted">{r.evidence.length - 1} surveys · by {r.by} · {new Date(r.at).toLocaleString()}</span></li>))}</ul>
           : <p className="text-sm text-muted">No area reports yet.</p>}
+      </section>
+      <section aria-labelledby="survey-h" className="space-y-2">
+        <h2 id="survey-h" className="font-semibold">Survey reports</h2>
+        {done.length ? <ul className="card divide-y divide-line">{done.map((s) => (
+          <li key={s.id} className="flex flex-wrap justify-between gap-2 px-5 py-3 text-sm">
+            <Link className="font-medium text-brand underline" to={`/surveys/${s.id}/report`}>{s.id}, {areaList.find((a) => a.id === s.areaId)?.name ?? s.areaId}, {s.date}</Link>
+            <span className="text-muted">Tier {s.tier} · {s.status} · by {s.report!.by} · {new Date(s.report!.at).toLocaleString()}</span></li>))}</ul>
+          : <p className="text-sm text-muted">No survey reports yet. An analyst generates one from an approved survey.</p>}
       </section>
     </div>
   );
@@ -67,18 +78,18 @@ const Pairs = ({ rows, label }: { rows: [string, string][]; label: string }) => 
 // shortcut: the PDF is the browser's Print > Save as PDF of this page; the backend will render it with ReportLab.
 export function AreaReportView() {
   const { rid } = useParams();
-  const me = useAuth().user;
+  const analyst = useAuth().user?.role === "analyst";
   const r = useMemo(() => areaReports().find((x) => x.id === rid), [rid]);
   // Drawn from the snapshot, never from today's surveys or settings.
   const map = useMemo(() => r ? areaStats(areas().filter((a) => a.id === r.areaId), [], getSettings()).map((x) => ({ ...x, ...r.site })) : [], [r]);
-  if (!r) return <p>Area report not found. <Link className="text-brand underline" to="/reports">Back to area reports</Link></p>;
-  const preparer = me?.username === r.by ? me.name : r.by;
+  if (!r) return <p>Area report not found. <Link className="text-brand underline" to="/reports">Back to reports</Link></p>;
+  const preparer = users().find((u) => u.username === r.by)?.name ?? r.by;
   return (
     <div className="mx-auto max-w-4xl space-y-4 print:max-w-none">
       <div className="flex flex-wrap gap-2 print:hidden">
-        <button className={btn} onClick={() => window.print()}>Print or save as PDF</button>
-        <button className={btn} onClick={() => downloadAreaCsv(r)}>Download CSV</button>
-        <Link className={`${btn} inline-flex items-center`} to="/reports">Back to area reports</Link>
+        {analyst && <><button className={btn} onClick={() => window.print()}>Print or save as PDF</button>
+          <button className={btn} onClick={() => downloadAreaCsv(r)}>Download CSV</button></>}
+        <Link className={`${btn} inline-flex items-center`} to="/reports">Back to reports</Link>
       </div>
       <article className="card space-y-5 p-6 print:border-0 print:p-0 print:shadow-none">
         <header><p className="text-xs uppercase tracking-wide text-muted">{BRAND.app}</p>
