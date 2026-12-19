@@ -40,7 +40,10 @@ export type SourceKind = "sbps" | "trained_volunteer" | "public";
 export type PositionSource = "gpx" | "length" | "none";
 export interface VideoInfo { name: string; sizeMb: number; durationS: number; width: number; height: number }
 export interface GpxInfo { name: string; points: number; distanceM: number; start?: string; end?: string }
+export const FILMED = { tow: "Boat tow", snorkel: "Snorkel", scuba: "Scuba", other: "Other" } as const;
+export type FilmedMethod = keyof typeof FILMED;
 export interface SurveyDetails {
+  startTime?: string; filmedMethod?: FilmedMethod; // required on new uploads; older rows have neither
   presetId?: string; preset?: HeightPreset; secchiM?: number; visibilityM?: number; depthMin: number; depthMax: number; plannedSections?: number; crew: string[];
   sourceKind: SourceKind; positionSource: PositionSource; pathLengthM?: number; videos: VideoInfo[]; gpx?: GpxInfo;
 }

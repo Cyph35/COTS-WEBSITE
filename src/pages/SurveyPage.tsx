@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth";
+import { FILMED } from "../data/seed";
 import { TierBadge } from "../levelStyle";
 import { areas, generateReports, isOwnSurvey, openDraft, reviewSurvey, surveys } from "../store";
 import { downloadCsv } from "./ReportPage";
@@ -25,7 +26,7 @@ function Survey({ id }: { id?: string }) {
   const d = s.details;
   const rows: [string, string][] = [
     ["Area", areas().find((a) => a.id === s.areaId)?.name ?? "–"], ["Date", s.date], ["Status", s.status], ["Recorded by", s.reporter],
-    ...(d ? [["Videos", `${d.videos.length} file${d.videos.length === 1 ? "" : "s"}`], ["Secchi / visibility", `${d.secchiM ?? "–"} m / ${d.visibilityM ?? "–"} m`], ["Reef depth", `${d.depthMin} to ${d.depthMax} m`],
+    ...(d ? [["Start time", d.startTime ?? "Not given"], ["How filmed", d.filmedMethod ? FILMED[d.filmedMethod] : "Not given"], ["Videos", `${d.videos.length} file${d.videos.length === 1 ? "" : "s"}`], ["Secchi / visibility", [d.secchiM, d.visibilityM].map((v) => (v === undefined ? "not given" : `${v} m`)).join(" / ")], ["Reef depth", `${d.depthMin} to ${d.depthMax} m`],
       ["Planned sections", String(d.plannedSections ?? "Not given")], ["Crew", d.crew.join(", ") || "Not given"], ["Path length", d.pathLengthM ? `${d.pathLengthM.toLocaleString()} m` : "Not known"]] as [string, string][] : []),
     ...(s.review ? [["Reviewed by", `${s.review.by}, ${new Date(s.review.at).toLocaleString()}`], ["Remarks", s.review.remarks || "None"]] as [string, string][] : []),
   ];

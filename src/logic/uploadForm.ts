@@ -1,18 +1,20 @@
-import type { PositionSource } from "../data/seed";
+import { FILMED, type PositionSource } from "../data/seed";
 
 export interface UploadForm {
-  areaId: string; sourceKind: string; reporter: string; date: string; secchi: string; visibility: string; depthMin: string; depthMax: string;
+  areaId: string; sourceKind: string; reporter: string; date: string; startTime: string; filmedMethod: string; secchi: string; visibility: string; depthMin: string; depthMax: string;
   sections: string; crew: string; presetId: string; positionSource: PositionSource; pathLength: string; videoCount: number; gpxOk: boolean;
 }
 export type UploadErrors = Partial<Record<keyof UploadForm, string>>;
 const num = (s: string) => (s.trim() === "" ? NaN : Number(s));
 
-// Volunteers may leave the details that UC-04 lists as optional empty; a value they do enter is still checked.
-export function validateUpload(f: UploadForm, today: string, volunteer = false): UploadErrors {
+// Manuscript Table 12: Secchi, visibility, sections and crew are optional; a value that is entered is still checked.
+export function validateUpload(f: UploadForm, today: string): UploadErrors {
   const e: UploadErrors = {};
-  const skip = (v: string) => volunteer && !v.trim();
+  const skip = (v: string) => !v.trim();
   if (!f.areaId) e.areaId = "Choose the survey area.";
   if (!f.date) e.date = "Enter the survey date."; else if (f.date > today) e.date = "The survey date cannot be in the future.";
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(f.startTime)) e.startTime = "Enter the time the recording started.";
+  if (!Object.hasOwn(FILMED, f.filmedMethod)) e.filmedMethod = "Choose how the video was filmed.";
   if (!skip(f.secchi) && !(num(f.secchi) >= 0 && num(f.secchi) <= 60)) e.secchi = "Enter the Secchi depth in metres (0 to 60).";
   if (!skip(f.visibility) && !(num(f.visibility) >= 0 && num(f.visibility) <= 60)) e.visibility = "Enter the horizontal visibility in metres (0 to 60).";
   if (!(num(f.depthMin) >= 0)) e.depthMin = "Enter the shallowest depth in metres.";

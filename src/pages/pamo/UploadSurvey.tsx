@@ -1,7 +1,7 @@
 import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CircleCheck, FileVideo, MapPinned, Upload, X } from "lucide-react";
-import { type GpxInfo, type PositionSource, type SourceKind, type Survey, type VideoInfo } from "../../data/seed";
+import { FILMED, type FilmedMethod, type GpxInfo, type PositionSource, type SourceKind, type Survey, type VideoInfo } from "../../data/seed";
 import { useAuth } from "../../auth";
 import { Field, inputCls } from "../../ui";
 import { TierBadge } from "../../levelStyle";
@@ -42,7 +42,7 @@ export default function UploadSurvey() {
   const volunteer = user?.role === "volunteer";
   const trained = !!users().find((u) => u.username === user?.username)?.trained; // read now: an administrator may have changed it since sign-in
   const active = presets().filter((p) => p.active);
-  const [f, setF] = useState({ areaId: openAreas.find((a) => a.id === asked)?.id ?? "", sourceKind: "sbps" as SourceKind, reporter: "", date: today, secchi: "", visibility: "", depthMin: "", depthMax: "",
+  const [f, setF] = useState({ areaId: openAreas.find((a) => a.id === asked)?.id ?? "", sourceKind: "sbps" as SourceKind, reporter: "", date: today, startTime: "", filmedMethod: "", secchi: "", visibility: "", depthMin: "", depthMax: "",
     sections: "", crew: user?.name.replace(" (demo)", "") ?? "", presetId: active[0]?.id ?? "", positionSource: "gpx" as PositionSource, pathLength: "" });
   const [videos, setVideos] = useState<(VideoInfo & { warn?: string })[]>([]);
   const [gpx, setGpx] = useState<GpxInfo | null>(null);
@@ -54,8 +54,8 @@ export default function UploadSurvey() {
   const reporter = volunteer ? user!.name : f.reporter;
   const preset = active.find((p) => p.id === f.presetId);
   const pathLengthM = f.positionSource === "gpx" ? gpx?.distanceM : f.positionSource === "length" ? Number(f.pathLength) || undefined : undefined;
-  const tier = useMemo(() => expectedTier({ hasGpx: f.positionSource === "gpx" && !!gpx, hasPreset: !!preset && f.positionSource === "gpx" && !!gpx, pathLengthM, source: sourceKind, untrained: volunteer && !trained }),
-    [f.positionSource, gpx, preset, pathLengthM, sourceKind, volunteer, trained]);
+  const tier = useMemo(() => expectedTier({ hasGpx: f.positionSource === "gpx" && !!gpx, hasPreset: !!preset && f.positionSource === "gpx" && !!gpx, pathLengthM, source: sourceKind, untrained: volunteer && !trained, filmedMethod: f.filmedMethod }),
+    [f.positionSource, gpx, preset, pathLengthM, sourceKind, volunteer, trained, f.filmedMethod]);
 
   const addVideos = async (e: ChangeEvent<HTMLInputElement>) => {
     const files = [...(e.target.files ?? [])];
@@ -72,7 +72,7 @@ export default function UploadSurvey() {
 
   const save = (analyze: boolean) => (ev: FormEvent) => {
     ev.preventDefault();
-    const e = validateUpload({ ...f, sourceKind, reporter, videoCount: videos.length, gpxOk: !!gpx }, today, volunteer);
+    const e = validateUpload({ ...f, sourceKind, reporter, videoCount: videos.length, gpxOk: !!gpx }, today);
     if (!analyze) { delete e.videoCount; delete e.positionSource; }
     setErrs(e);
     if (Object.keys(e).length) return;
@@ -83,7 +83,7 @@ export default function UploadSurvey() {
       areaId: f.areaId, date: f.date, tier: tier.tier, status: analyze ? "Uploaded" : "Created", cots: 0, minutes: Math.round(videos.reduce((s, v) => s + v.durationS, 0) / 60),
       source: sourceKind === "sbps" ? "sbps" : sourceKind === "trained_volunteer" ? "volunteer" : "public",
       reporter: sourceKind === "sbps" ? user!.name : reporter.trim(), uploadedBy: user!.username,
-      details: { presetId: tier.tier === "A" ? preset?.id : undefined, secchiM: opt(f.secchi), visibilityM: opt(f.visibility), depthMin: Number(f.depthMin), depthMax: Number(f.depthMax),
+      details: { presetId: tier.tier === "A" ? preset?.id : undefined, startTime: f.startTime, filmedMethod: f.filmedMethod as FilmedMethod, secchiM: opt(f.secchi), visibilityM: opt(f.visibility), depthMin: Number(f.depthMin), depthMax: Number(f.depthMax),
         plannedSections: opt(f.sections), crew, sourceKind, positionSource: f.positionSource, pathLengthM: pathLengthM ? Math.round(pathLengthM) : undefined,
         videos: videos.map(({ warn: _w, ...v }) => v), gpx: gpx ?? undefined },
     } as Omit<Survey, "id">); } catch (x) { const m = (x as Error).message; setErrs(/preset/.test(m) ? { presetId: m } : /trained/.test(m) ? { positionSource: m } : { areaId: m }); return; }
@@ -96,7 +96,7 @@ export default function UploadSurvey() {
     <form onSubmit={save(true)} noValidate className="mx-auto max-w-6xl space-y-6">
       <div>
         <h1 className="text-xl font-semibold">{volunteer ? "New report" : "Upload survey"}</h1>
-        {volunteer && <p className="mt-0.5 text-sm text-muted">Secchi depth, visibility, sections and crew are optional.</p>}
+        <p className="mt-0.5 text-sm text-muted">Secchi depth, visibility, sections and crew are optional.</p>
         <ol className="mt-2 flex gap-2 text-sm" aria-label="Steps">
           {["Details and files", "Analyzing", "Result"].map((s, i) => (
             <li key={s} aria-current={i === 0 ? "step" : undefined} className={`flex items-center gap-2 ${i === 0 ? "font-semibold text-brand" : "text-muted"}`}>
@@ -114,6 +114,9 @@ export default function UploadSurvey() {
                 <select className={inputCls} value={f.areaId} onChange={set("areaId")}><option value="">Choose an area</option>
                   {openAreas.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.municipality}</option>)}</select></Field>
               <Field label="Survey date" error={errs.date}><input type="date" max={today} className={inputCls} value={f.date} onChange={set("date")} /></Field>
+              <Field label="Start time" error={errs.startTime} hint="When the recording started."><input type="time" className={inputCls} value={f.startTime} onChange={set("startTime")} /></Field>
+              <Field label="How filmed" error={errs.filmedMethod}><select className={inputCls} value={f.filmedMethod} onChange={set("filmedMethod")}><option value="">Choose one</option>
+                {Object.entries(FILMED).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
               {!volunteer && <Field label="Who recorded the video" error={errs.sourceKind}>
                 <select className={inputCls} value={f.sourceKind} onChange={set("sourceKind")}>{SOURCES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}</select></Field>}
               {!volunteer && f.sourceKind !== "sbps" && <Field label="Reported by" error={errs.reporter} hint="Name of the volunteer or group."><input className={inputCls} value={f.reporter} onChange={set("reporter")} /></Field>}

@@ -23,7 +23,7 @@ test("shows errors and saves nothing when the form is empty", async () => {
 
 test("a complete upload with GPX and a preset is saved as tier A, status Uploaded", async () => {
   mount();
-  type(/survey area/i, "a1"); type(/secchi/i, "8"); type(/horizontal visibility/i, "10"); type(/shallowest/i, "3"); type(/deepest/i, "9"); type(/planned number/i, "20");
+  type(/^Start time/, "08:30"); type(/^How filmed/, "tow"); type(/survey area/i, "a1"); type(/secchi/i, "8"); type(/horizontal visibility/i, "10"); type(/shallowest/i, "3"); type(/deepest/i, "9"); type(/planned number/i, "20");
   fireEvent.change(document.querySelector('input[accept*="video"]')!, { target: { files: [new File(["x"], "GH010042.MP4", { type: "video/mp4" })] } });
   fireEvent.change(document.querySelector('input[accept*=".gpx"]')!, { target: { files: [new File([gpx], "tow.gpx")] } });
   await screen.findByText(/tow.gpx/);
@@ -33,6 +33,7 @@ test("a complete upload with GPX and a preset is saved as tier A, status Uploade
   await screen.findByText("saved page");
   const s = surveys().at(-1)!;
   expect(s).toMatchObject({ id: "sv12", tier: "A", status: "Uploaded", areaId: "a1" });
+  expect(s.details).toMatchObject({ startTime: "08:30", filmedMethod: "tow" });
   expect(s.details?.videos[0].name).toBe("GH010042.MP4");
 }, 15000);
 
@@ -60,7 +61,7 @@ test("only active height presets are offered, and an empty list still opens the 
 
 test("a draft without a GPX track is not tier A, so it stores no preset, even when the preset was just made inactive", async () => {
   mount();
-  type(/survey area/i, "a1"); type(/secchi/i, "8"); type(/horizontal visibility/i, "10"); type(/shallowest/i, "3"); type(/deepest/i, "9");
+  type(/^Start time/, "08:30"); type(/^How filmed/, "tow"); type(/survey area/i, "a1"); type(/secchi/i, "8"); type(/horizontal visibility/i, "10"); type(/shallowest/i, "3"); type(/deepest/i, "9");
   localStorage.setItem("cw_presets", JSON.stringify(presets().map((p) => ({ ...p, active: false }))));
   type(/planned number/i, "20");
   fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
