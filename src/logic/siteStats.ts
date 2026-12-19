@@ -5,6 +5,9 @@ export interface AreaStat {
   area: Area; officials: Survey[]; rank: number | null; surveys: number; lastDate?: string;
   // From the pooled Official tier A surveys; undefined when the site has none.
   cots?: number; areaM2?: number; density?: number; N?: number; K?: number; T?: number; level?: LevelResult;
+  place?: number; // position by density among the ranked sites, 1 = highest; ties share a place
+  turbid?: boolean; // an Official survey had horizontal visibility under 6 m (manuscript 3.4.3)
+  clarityUnverified?: boolean; // an Official survey has no horizontal visibility on record
   pathOnly?: Survey; countsOnly?: Survey;
 }
 const newest = (a: Survey[]) => [...a].sort((x, y) => y.date.localeCompare(x.date))[0];
@@ -26,8 +29,10 @@ export function areaStats(areas: Area[], surveys: Survey[], set = AIMS_2024, tod
     // Leftover pieces shorter than a segment stay in the count and density, not in N and K.
     const cots = sum(officials.map((s) => s.cots)), areaM2 = sum(officials.map((s) => s.areaM2!));
     const segs = officials.flatMap((s) => s.segments ?? []), N = sum(segs), K = segs.length;
-    return { ...base, cots, areaM2, density: (cots / areaM2) * 100, N, K, T: K ? N / K : undefined, level: levelOf(N, K, set) };
+    return { ...base, cots, areaM2, density: (cots / areaM2) * 100, N, K, T: K ? N / K : undefined, level: levelOf(N, K, set),
+      turbid: officials.some((s) => s.details !== undefined && s.details.visibilityM < 6),
+      clarityUnverified: officials.some((s) => !Number.isFinite(s.details?.visibilityM)) };
   });
   const ranked = rows.filter((r) => r.density !== undefined).map((r) => r.density!);
-  return rows.map((r) => (r.density === undefined ? r : { ...r, rank: percentileRank(r.density, ranked, set) }));
+  return rows.map((r) => (r.density === undefined ? r : { ...r, rank: percentileRank(r.density, ranked, set), place: 1 + ranked.filter((d) => d > r.density!).length }));
 }

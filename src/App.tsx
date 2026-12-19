@@ -15,6 +15,7 @@ import Areas from "./pages/admin/Areas";
 import Presets from "./pages/admin/Presets";
 import AreaReports, { AreaReportView } from "./pages/analyst/AreaReports";
 import Surveys from "./pages/Surveys";
+import SiteLevels from "./pages/SiteLevels";
 import Accounts from "./pages/admin/Accounts";
 import Settings from "./pages/analyst/Settings";
 import AuditLog from "./pages/admin/AuditLog";
@@ -53,6 +54,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/upload" element={<Allow roles={["pamo", "analyst"]}><UploadSurvey /></Allow>} />
         <Route path="/surveys" element={<Allow roles={["pamo", "analyst", "admin"]}><Surveys /></Allow>} />
+        <Route path="/levels" element={<Allow roles={["pamo", "analyst", "admin"]}><SiteLevels /></Allow>} />
         <Route path="/settings" element={<Allow roles={["analyst"]}><Settings /></Allow>} />
         <Route path="/audit" element={<Allow roles={["admin"]}><AuditLog /></Allow>} />
         <Route path="/accounts" element={<Allow roles={["admin"]}><Accounts /></Allow>} />

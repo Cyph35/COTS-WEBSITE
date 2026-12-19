@@ -4,20 +4,17 @@ import { areaStats } from "../../logic/siteStats";
 import { LEVELS, LEVEL_COLOR, LevelBadge, TierBadge } from "../../levelStyle";
 import type { LevelKey } from "../../logic/levels";
 import LevelMap from "../../LevelMap";
+import SiteTable from "../../SiteTable";
 
 const fmt = (d?: string) => (d ? new Date(d).toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric" }) : "No survey yet");
 const SHOWN: LevelKey[] = ["severe", "established", "potential", "no", "none"];
-const th = "px-4 py-2.5 text-xs font-medium uppercase tracking-wide text-muted";
-const td = "px-4 py-3";
 
 export default function Overview() {
   const SURVEYS = useMemo(() => surveys(), []);
   const set = useMemo(() => getSettings(), []);
   const AREAS = useMemo(areas, []);
   const stats = useMemo(() => areaStats(AREAS, SURVEYS, set), [AREAS, SURVEYS, set]);
-  // Highest density first; the rank and the level are shown side by side and never change each other.
   const levelled = stats.filter((s) => s.density !== undefined).sort((a, b) => b.density! - a.density!);
-  const unranked = stats.filter((s) => !levelled.includes(s));
   const attention = levelled.filter((s) => s.level === "severe" || s.level === "established");
   const count = (k: LevelKey) => stats.filter((s) => s.level === k).length;
   const pending = SURVEYS.filter((s) => s.status === "Pending Review").length;
@@ -67,20 +64,8 @@ export default function Overview() {
 
       <section className="card">
         <div className="border-b border-line px-5 py-3"><h2 className="font-semibold">Site ranking</h2>
-          <p className="text-sm text-muted">Removal priority rank, highest density first: P = (B + 0.5E) ÷ n × 100, shown with {set.minSites} or more ranked sites. A level needs {set.minAreaM2.toLocaleString()} m² of complete tow segments.</p></div>
-        <div className="overflow-x-auto"><table className="w-full text-left text-sm">
-          <thead className="border-b border-line bg-slate-50"><tr><th className={th}>Site</th><th className={th}>Municipality</th><th className={`${th} text-right`}>COTS / 100 m²</th><th className={`${th} text-right`}>COTS / ha</th><th className={`${th} text-right`}>COTS per tow (T)</th><th className={`${th} text-right`}>Area</th><th className={th}>Level</th><th className={th}>Rank</th><th className={th}>Surveyed</th></tr></thead>
-          <tbody className="divide-y divide-line">
-            {levelled.map((s) => (<tr key={s.area.id} className="hover:bg-slate-50">
-              <td className={`${td} font-medium`}>{s.area.name}</td><td className={td}>{s.area.municipality}</td><td className={`${td} num text-right`}>{s.density!.toFixed(3)}</td><td className={`${td} num text-right`}>{(s.density! * 100).toFixed(1)}</td>
-              <td className={`${td} num text-right`}>{s.T === undefined || s.level === "density_only" ? "–" : `${s.T.toFixed(2)} (${s.N} in ${s.K})`}</td>
-              <td className={`${td} num text-right`}>{s.areaM2!.toLocaleString()} m²</td><td className={td}><LevelBadge level={s.level!} /></td>
-              <td className={td}>{s.rank === null ? "Rank Not Available (Insufficient Sites for Relative Ranking)" : `${Math.round(s.rank)}%`}</td><td className={td}>{fmt(s.officials.map((o) => o.date).sort().at(-1))}</td></tr>))}
-            {unranked.map((s) => (<tr key={s.area.id} className="text-muted hover:bg-slate-50">
-              <td className={`${td} font-medium text-ink`}>{s.area.name}</td><td className={td}>{s.area.municipality}</td><td className={`${td} text-right`}>–</td><td className={`${td} text-right`}>–</td><td className={`${td} text-right`}>–</td><td className={`${td} text-right`}>–</td>
-              <td className={td}>{s.pathOnly ? <TierBadge tier="B" /> : s.countsOnly ? <TierBadge tier="C" /> : "No official level"}</td>
-              <td className={td}>Not ranked</td><td className={td}>{fmt(s.lastDate)}</td></tr>))}
-          </tbody></table></div>
+          <p className="text-sm text-muted">Removal priority rank, highest density first, as place and percentile: P = (B + 0.5E) ÷ n × 100, shown with {set.minSites} or more ranked sites. A level needs {set.minAreaM2.toLocaleString()} m² of complete tow segments.</p></div>
+        <SiteTable stats={stats} />
       </section>
 
       <section className="card">

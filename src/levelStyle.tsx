@@ -13,7 +13,7 @@ export const LEVELS: Record<LevelResult, { label: string; Icon: typeof Circle; t
 
 export function LevelBadge({ level }: { level: LevelResult }) {
   const { label, Icon, text } = LEVELS[level];
-  return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium ${text}`}><Icon size={16} aria-hidden /> {label}</span>;
+  return <span className={`inline-flex items-center gap-1.5 text-sm font-medium ${level === "density_only" ? "" : "whitespace-nowrap"} ${text}`}><Icon size={16} className="shrink-0" aria-hidden /> {label}</span>;
 }
 
 export const LEVEL_COLOR: Record<LevelResult | "none_data", string> = {
