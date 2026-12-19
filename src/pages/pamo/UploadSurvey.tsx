@@ -1,14 +1,14 @@
 import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { CircleCheck, FileVideo, MapPinned, Upload, X } from "lucide-react";
-import { AREAS, PRESETS, type GpxInfo, type PositionSource, type SourceKind, type Survey, type VideoInfo } from "../../data/seed";
+import { PRESETS, type GpxInfo, type PositionSource, type SourceKind, type Survey, type VideoInfo } from "../../data/seed";
 import { useAuth } from "../../auth";
 import { Field, inputCls } from "../../ui";
 import { TierBadge } from "../../levelStyle";
 import { parseGpx } from "../../logic/gpx";
 import { expectedTier } from "../../logic/tier";
 import { validateUpload, type UploadErrors } from "../../logic/uploadForm";
-import { addSurvey } from "../../store";
+import { addSurvey, areas } from "../../store";
 
 const SOURCES: { v: SourceKind; l: string }[] = [
   { v: "sbps", l: "SBPS crew" }, { v: "trained_volunteer", l: "Trained volunteer" }, { v: "public", l: "Other volunteer or public report" },
@@ -69,14 +69,15 @@ export default function UploadSurvey() {
     setErrs(e);
     if (Object.keys(e).length) return;
     const crew = f.crew.split(",").map((c) => c.trim()).filter(Boolean);
-    const row = addSurvey({
+    let row: Survey;
+    try { row = addSurvey({
       areaId: f.areaId, date: f.date, tier: tier.tier, status: analyze ? "Uploaded" : "Created", cots: 0, minutes: Math.round(videos.reduce((s, v) => s + v.durationS, 0) / 60),
       source: f.sourceKind === "sbps" ? "sbps" : f.sourceKind === "trained_volunteer" ? "volunteer" : "public",
       reporter: f.sourceKind === "sbps" ? user!.name : f.reporter.trim(), uploadedBy: user!.username,
       details: { presetId: f.positionSource === "gpx" ? f.presetId : undefined, secchiM: Number(f.secchi), visibilityM: Number(f.visibility), depthMin: Number(f.depthMin), depthMax: Number(f.depthMax),
         plannedSections: Number(f.sections), crew, sourceKind: f.sourceKind, positionSource: f.positionSource, pathLengthM: pathLengthM ? Math.round(pathLengthM) : undefined,
         videos: videos.map(({ warn: _w, ...v }) => v), gpx: gpx ?? undefined },
-    } as Omit<Survey, "id">);
+    } as Omit<Survey, "id">); } catch (x) { setErrs({ areaId: (x as Error).message }); return; }
     nav(`/surveys/${row.id}`);
   };
 
@@ -101,7 +102,7 @@ export default function UploadSurvey() {
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Survey area" error={errs.areaId}>
                 <select className={inputCls} value={f.areaId} onChange={set("areaId")}><option value="">Choose an area</option>
-                  {AREAS.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.municipality}</option>)}</select></Field>
+                  {areas().filter((a) => a.status === "open").map((a) => <option key={a.id} value={a.id}>{a.name} · {a.municipality}</option>)}</select></Field>
               <Field label="Survey date" error={errs.date}><input type="date" max={today} className={inputCls} value={f.date} onChange={set("date")} /></Field>
               <Field label="Who recorded the video" error={errs.sourceKind}>
                 <select className={inputCls} value={f.sourceKind} onChange={set("sourceKind")}>{SOURCES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}</select></Field>

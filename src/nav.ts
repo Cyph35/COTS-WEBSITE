@@ -8,7 +8,7 @@ const o = (label: string, to: string, Icon: LucideIcon, built = false): NavItem 
 export const NAV: Record<Role, NavItem[]> = {
   pamo: [o("Overview", "/", LayoutDashboard, true), o("Upload survey", "/upload", Upload, true), o("Surveys", "/surveys", FileVideo, true), o("Site levels", "/levels", MapPinned), o("Reports", "/reports", FileText)],
   analyst: [o("Overview", "/", LayoutDashboard, true), o("Upload survey", "/upload", Upload, true), o("Surveys", "/surveys", FileVideo, true), o("Site levels", "/levels", MapPinned), o("Reports", "/reports", FileText, true), o("Settings", "/settings", Settings, true)],
-  admin: [o("Overview", "/", LayoutDashboard, true), o("Surveys", "/surveys", FileVideo, true), o("Site levels", "/levels", MapPinned), o("Reports", "/reports", FileText), o("Accounts", "/accounts", Users, true), o("Audit log", "/audit", ScrollText, true), o("Sites and areas", "/sites", MapIcon), o("Height presets", "/presets", Ruler)],
+  admin: [o("Overview", "/", LayoutDashboard, true), o("Surveys", "/surveys", FileVideo, true), o("Site levels", "/levels", MapPinned), o("Reports", "/reports", FileText), o("Accounts", "/accounts", Users, true), o("Audit log", "/audit", ScrollText, true), o("Sites and areas", "/sites", MapIcon, true), o("Height presets", "/presets", Ruler)],
   volunteer: [o("Open areas", "/", MapIcon), o("New report", "/new", Upload), o("My reports", "/mine", FileVideo)],
 };
 export const ROLE_LABEL: Record<Role, string> = { pamo: "PAMO personnel", analyst: "SBPS analyst", admin: "Administrator", volunteer: "Volunteer" };

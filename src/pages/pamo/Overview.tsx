@@ -1,6 +1,5 @@
 import { useMemo } from "react";
-import { AREAS } from "../../data/seed";
-import { getSettings, surveys } from "../../store";
+import { areas, getSettings, surveys } from "../../store";
 import { areaStats } from "../../logic/siteStats";
 import { LEVELS, LEVEL_COLOR, LevelBadge, TierBadge } from "../../levelStyle";
 import type { LevelKey } from "../../logic/levels";
@@ -14,7 +13,8 @@ const td = "px-4 py-3";
 export default function Overview() {
   const SURVEYS = useMemo(() => surveys(), []);
   const set = useMemo(() => getSettings(), []);
-  const stats = useMemo(() => areaStats(AREAS, SURVEYS, set), [SURVEYS, set]);
+  const AREAS = useMemo(areas, []);
+  const stats = useMemo(() => areaStats(AREAS, SURVEYS, set), [AREAS, SURVEYS, set]);
   // Highest density first; the rank and the level are shown side by side and never change each other.
   const levelled = stats.filter((s) => s.density !== undefined).sort((a, b) => b.density! - a.density!);
   const unranked = stats.filter((s) => !levelled.includes(s));
@@ -23,7 +23,7 @@ export default function Overview() {
   const pending = SURVEYS.filter((s) => s.status === "Pending Review").length;
   const cots = SURVEYS.filter((s) => s.status !== "Rejected").reduce((n, s) => n + s.cots, 0);
   const recent = [...SURVEYS].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
-  const nameOf = (id: string) => AREAS.find((a) => a.id === id)!.name;
+  const nameOf = (id: string) => AREAS.find((a) => a.id === id)?.name ?? id;
   const kpis = [[stats.length, "Areas monitored"], [SURVEYS.length, "Surveys on record"], [cots, "COTS counted"], [pending, "Waiting for review"]];
 
   return (

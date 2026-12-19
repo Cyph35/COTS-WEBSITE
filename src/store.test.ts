@@ -1,4 +1,4 @@
-import { addSurvey, areaReports, auditLog, editBox, generateAreaReport, generateReports, resetPassword, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
+import { addSurvey, areas, areaReports, saveArea, auditLog, editBox, generateAreaReport, generateReports, resetPassword, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
 import { SURVEYS } from "./data/seed";
 import { AIMS_2024 } from "./logic/levels";
 import { validateRegistration } from "./logic/register";
@@ -168,8 +168,9 @@ describe("audit log", () => {
     startFresh();
     await createFirstAdmin(first);
     as("head");
-    const s = addSurvey({ ...SURVEYS[0], status: "Created" });
-    expect(auditLog().map((e) => [e.user, e.action, e.target])).toEqual([["head", "Survey created", s.id], ["head", "First administrator created", "head"]]);
+    const area = saveArea({ name: "North reef", municipality: "Glan", depthMin: 3, depthMax: 12, note: "", status: "open", polygon: [[5.9, 125.1], [5.9, 125.12], [5.92, 125.12]], announcement: "", opens: "", closes: "" });
+    const s = addSurvey({ ...SURVEYS[0], areaId: area.id, status: "Created" });
+    expect(auditLog().map((e) => [e.user, e.action, e.target])).toEqual([["head", "Survey created", s.id], ["head", "Area created", "North reef"], ["head", "First administrator created", "head"]]);
   });
 });
 
@@ -361,4 +362,33 @@ describe("area report", () => {
 test("area report refuses impossible dates", () => {
   localStorage.setItem("cw_user", "analyst1");
   expect(() => generateAreaReport("a2", "2026-11-01", "2026-13-45")).toThrow(/period/i);
+});
+
+describe("survey areas", () => {
+  const as = (u: string) => localStorage.setItem("cw_user", u);
+  const sq: [number, number][] = [[5.9, 125.1], [5.9, 125.12], [5.92, 125.12], [5.92, 125.1]];
+  const form = { name: "North reef", municipality: "Glan", depthMin: 3, depthMax: 12, note: "", status: "unpublished" as const, polygon: sq, announcement: "", opens: "", closes: "" };
+  test("demo areas are there at the start", () => {
+    expect(areas().map((a) => a.id)).toEqual(["a1", "a2", "a3", "a4", "a5", "a6"]);
+  });
+  test("admin creates and edits an area; position comes from the outline; logged", () => {
+    as("admin1");
+    const a = saveArea(form);
+    expect(areas().find((x) => x.id === a.id)).toMatchObject({ name: "North reef", lat: 5.91, lng: 125.11, status: "unpublished" });
+    expect(auditLog()[0]).toMatchObject({ action: "Area created", target: "North reef" });
+    saveArea({ ...form, status: "open" }, a.id);
+    expect(areas().find((x) => x.id === a.id)!.status).toBe("open");
+    expect(auditLog()[0]).toMatchObject({ action: "Area updated", details: "status open" });
+  });
+  test("only an active admin; invalid forms are refused", () => {
+    as("analyst1");
+    expect(() => saveArea(form)).toThrow(/administrator/);
+    as("admin1");
+    expect(() => saveArea({ ...form, polygon: [] })).toThrow(/outline/i);
+    expect(() => saveArea(form, "nope")).toThrow(/not found/);
+  });
+});
+test("a survey can only be added to an Open area (UC-21)", () => {
+  expect(() => addSurvey({ ...SURVEYS[0], areaId: "a6" })).toThrow(/not open/);
+  expect(() => addSurvey({ ...SURVEYS[0], areaId: "zz" })).toThrow(/not open/);
 });

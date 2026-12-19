@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
-import { AREAS, type SurveyStatus } from "../data/seed";
+import type { SurveyStatus } from "../data/seed";
 import { TierBadge } from "../levelStyle";
-import { surveys } from "../store";
+import { areas, surveys } from "../store";
 import { Field, inputCls } from "../ui";
 
 export const STATUSES: SurveyStatus[] = ["Created", "Uploaded", "Processing", "Failed", "Pending Review", "Editing", "Approved", "Official", "Rejected"];
@@ -13,6 +13,7 @@ const td = "px-4 py-3";
 export default function Surveys() {
   const [q, setQ] = useSearchParams();
   // Unknown URL values fall back to "All", so the dropdowns always match the table.
+  const AREAS = areas();
   const status = STATUSES.find((s) => s === q.get("status")) ?? "", site = AREAS.find((a) => a.id === q.get("site"))?.id ?? "";
   const all = surveys();
   const rows = all.filter((s) => (!status || s.status === status) && (!site || s.areaId === site)).sort((a, b) => b.date.localeCompare(a.date));

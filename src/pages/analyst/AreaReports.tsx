@@ -2,17 +2,15 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { BRAND } from "../../branding";
-import { AREAS } from "../../data/seed";
 import LevelMap from "../../LevelMap";
 import { areaReportRows, type AreaReport } from "../../logic/areaReport";
 import { csvTable } from "../../logic/report";
 import { areaStats } from "../../logic/siteStats";
-import { areaReports, generateAreaReport, getSettings } from "../../store";
+import { areaReports, areas, generateAreaReport, getSettings } from "../../store";
 import { Field, inputCls } from "../../ui";
 
 const btn = "h-9 rounded-md border border-slate-300 px-3 text-sm font-medium hover:bg-slate-50";
 const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const areaName = (id: string) => AREAS.find((a) => a.id === id)?.name ?? id;
 
 function downloadAreaCsv(r: AreaReport) {
   // BOM so spreadsheet programs read UTF-8 (m²); the link is attached and revoked later for Firefox and Safari.
@@ -42,7 +40,7 @@ export default function AreaReports() {
         <p className="mt-0.5 text-sm text-muted">One survey area and period, from approved surveys. Tier B and C reports are marked unverified. The format is the team's own proposal.</p></div>
       <form onSubmit={submit} className="card grid gap-3 p-5 sm:grid-cols-3" noValidate>
         <Field label="Area"><select className={`${inputCls} h-9`} value={f.areaId} onChange={set("areaId")}>
-          <option value="">Choose an area</option>{AREAS.map((a) => <option key={a.id} value={a.id}>{a.name}, {a.municipality}</option>)}</select></Field>
+          <option value="">Choose an area</option>{areas().map((a) => <option key={a.id} value={a.id}>{a.name}, {a.municipality}</option>)}</select></Field>
         <Field label="From"><input type="date" className={`${inputCls} h-9`} value={f.from} onChange={set("from")} /></Field>
         <Field label="To"><input type="date" className={`${inputCls} h-9`} value={f.to} onChange={set("to")} /></Field>
         {error && <p role="alert" className="text-sm text-red-700 sm:col-span-3">{error}</p>}
@@ -52,7 +50,7 @@ export default function AreaReports() {
         <h2 id="past-h" className="font-semibold">Earlier reports</h2>
         {list.length ? <ul className="card divide-y divide-line">{list.map((r) => (
           <li key={r.id} className="flex flex-wrap justify-between gap-2 px-5 py-3 text-sm">
-            <Link className="font-medium text-brand underline" to={`/reports/${r.id}`}>{areaName(r.areaId)}, {r.from} to {r.to}</Link>
+            <Link className="font-medium text-brand underline" to={`/reports/${r.id}`}>{r.header[0][1]}, {r.from} to {r.to}</Link>
             <span className="text-muted">{r.evidence.length - 1} surveys · by {r.by} · {new Date(r.at).toLocaleString()}</span></li>))}</ul>
           : <p className="text-sm text-muted">No area reports yet.</p>}
       </section>
@@ -72,7 +70,7 @@ export function AreaReportView() {
   const me = useAuth().user;
   const r = useMemo(() => areaReports().find((x) => x.id === rid), [rid]);
   // Drawn from the snapshot, never from today's surveys or settings.
-  const map = useMemo(() => r ? areaStats(AREAS.filter((a) => a.id === r.areaId), [], getSettings()).map((x) => ({ ...x, ...r.site })) : [], [r]);
+  const map = useMemo(() => r ? areaStats(areas().filter((a) => a.id === r.areaId), [], getSettings()).map((x) => ({ ...x, ...r.site })) : [], [r]);
   if (!r) return <p>Area report not found. <Link className="text-brand underline" to="/reports">Back to area reports</Link></p>;
   const preparer = me?.username === r.by ? me.name : r.by;
   return (

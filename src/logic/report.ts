@@ -1,17 +1,17 @@
-import { AREAS, type Survey } from "../data/seed";
+import { AREAS, type Area, type Survey } from "../data/seed";
 import { LEVELS } from "../levelStyle";
 import type { ThresholdSet } from "./levels";
 import { areaStats, density100 } from "./siteStats";
 
 // Survey report (manuscript FR): counts, density, surveyed area, level, removal priority rank and threshold set.
 // One list of [field, value] feeds both the printable page and the CSV, so the two never disagree.
-export function surveyReport(s: Survey, all: Survey[], set: ThresholdSet, today = new Date()): [string, string][] {
+export function surveyReport(s: Survey, all: Survey[], set: ThresholdSet, today = new Date(), areaList: Area[] = AREAS): [string, string][] {
   const a = s.tier === "A" && s.areaM2;
-  const site = a ? areaStats(AREAS, all, set, today).find((x) => x.area.id === s.areaId) : undefined;
+  const site = a ? areaStats(areaList, all, set, today).find((x) => x.area.id === s.areaId) : undefined;
   const segs = s.segments ?? [];
   const path = s.pathM ?? s.details?.pathLengthM;
   return [
-    ["Survey", s.id], ["Area", AREAS.find((x) => x.id === s.areaId)?.name ?? s.areaId], ["Date", s.date], ["Tier", s.tier], ["Status", s.status],
+    ["Survey", s.id], ["Area", areaList.find((x) => x.id === s.areaId)?.name ?? s.areaId], ["Date", s.date], ["Tier", s.tier], ["Status", s.status],
     ["Recorded by", s.reporter], ["COTS counted", String(s.cots)],
     ["Path length (m)", s.tier === "B" && path ? String(path) : ""],
     ["Surveyed area (m²)", a ? String(s.areaM2) : ""],

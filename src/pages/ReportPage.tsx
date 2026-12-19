@@ -1,13 +1,13 @@
 import { Link, useParams } from "react-router-dom";
 import { BRAND } from "../branding";
 import { surveyReport, toCsv } from "../logic/report";
-import { getSettings, surveys } from "../store";
+import { areas, getSettings, surveys } from "../store";
 import type { Survey } from "../data/seed";
 
 const btn = "h-9 rounded-md border border-slate-300 px-3 text-sm font-medium hover:bg-slate-50";
 
 export function downloadCsv(s: Survey) {
-  const rows = s.report?.rows ?? surveyReport(s, surveys(), getSettings());
+  const rows = s.report?.rows ?? surveyReport(s, surveys(), getSettings(), new Date(), areas());
   // BOM so spreadsheet programs read UTF-8 (m²); the link is attached and revoked later for Firefox and Safari.
   const url = URL.createObjectURL(new Blob(["\uFEFF", toCsv(rows)], { type: "text/csv;charset=utf-8" }));
   const a = Object.assign(document.createElement("a"), { href: url, download: `cots-survey-${s.id}.csv` });
@@ -20,7 +20,7 @@ export default function ReportPage() {
   const { id } = useParams();
   const s = surveys().find((x) => x.id === id);
   if (!s?.report) return <p>No report has been generated for this survey. <Link className="text-brand underline" to={`/surveys/${id}`}>Back to the survey</Link></p>;
-  const rows = s.report.rows ?? surveyReport(s, surveys(), getSettings());
+  const rows = s.report.rows ?? surveyReport(s, surveys(), getSettings(), new Date(), areas());
   return (
     <div className="mx-auto max-w-3xl space-y-4 print:max-w-none">
       <div className="flex flex-wrap gap-2 print:hidden">

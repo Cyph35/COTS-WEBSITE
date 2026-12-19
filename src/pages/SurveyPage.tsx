@@ -1,9 +1,8 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth";
-import { AREAS } from "../data/seed";
 import { TierBadge } from "../levelStyle";
-import { generateReports, isOwnSurvey, openDraft, reviewSurvey, surveys } from "../store";
+import { areas, generateReports, isOwnSurvey, openDraft, reviewSurvey, surveys } from "../store";
 import { downloadCsv } from "./ReportPage";
 import { Field, inputCls } from "../ui";
 
@@ -25,7 +24,7 @@ function Survey({ id }: { id?: string }) {
   if (!s) return <p>Survey not found. <Link className="text-brand underline" to="/">Back to Overview</Link></p>;
   const d = s.details;
   const rows: [string, string][] = [
-    ["Area", AREAS.find((a) => a.id === s.areaId)?.name ?? "–"], ["Date", s.date], ["Status", s.status], ["Recorded by", s.reporter],
+    ["Area", areas().find((a) => a.id === s.areaId)?.name ?? "–"], ["Date", s.date], ["Status", s.status], ["Recorded by", s.reporter],
     ...(d ? [["Videos", `${d.videos.length} file${d.videos.length === 1 ? "" : "s"}`], ["Secchi / visibility", `${d.secchiM} m / ${d.visibilityM} m`], ["Reef depth", `${d.depthMin} to ${d.depthMax} m`],
       ["Planned sections", String(d.plannedSections)], ["Crew", d.crew.join(", ")], ["Path length", d.pathLengthM ? `${d.pathLengthM.toLocaleString()} m` : "Not known"]] as [string, string][] : []),
     ...(s.review ? [["Reviewed by", `${s.review.by}, ${new Date(s.review.at).toLocaleString()}`], ["Remarks", s.review.remarks || "None"]] as [string, string][] : []),

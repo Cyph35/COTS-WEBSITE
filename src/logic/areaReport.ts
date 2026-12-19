@@ -1,4 +1,4 @@
-import { AREAS, type Survey } from "../data/seed";
+import { AREAS, type Area, type Survey } from "../data/seed";
 import { LEVELS } from "../levelStyle";
 import type { LevelResult, ThresholdSet } from "./levels";
 import { areaStats } from "./siteStats";
@@ -15,13 +15,13 @@ const verification = (s: Survey) => s.status === "Official" ? "Official" : s.tie
 const position = (s: Survey) => s.details?.positionSource === "gpx" || (!s.details && s.tier === "A") ? "GPX track" : s.details?.positionSource ?? "not recorded";
 const scale = (s: Survey) => s.tier === "A" ? `height preset${s.details?.presetId ? ` ${s.details.presetId}` : ""}` : s.tier === "B" ? "declared path length" : "none";
 
-export function buildAreaReport(areaId: string, from: string, to: string, all: Survey[], set: ThresholdSet, by: string, now = new Date()): AreaReport | null {
-  const area = AREAS.find((a) => a.id === areaId);
+export function buildAreaReport(areaId: string, from: string, to: string, all: Survey[], set: ThresholdSet, by: string, now = new Date(), areaList: Area[] = AREAS): AreaReport | null {
+  const area = areaList.find((a) => a.id === areaId);
   if (!area) return null;
   const mine = all.filter((s) => s.areaId === areaId && (s.status === "Approved" || s.status === "Official") && s.date >= from && s.date <= to)
     .sort((a, b) => a.date.localeCompare(b.date));
   if (!mine.length) return null;
-  const site = areaStats(AREAS, all, { ...set, period: { from, to } }, now).find((x) => x.area.id === areaId);
+  const site = areaStats(areaList, all, { ...set, period: { from, to } }, now).find((x) => x.area.id === areaId);
   const tierA = mine.filter((s) => s.tier === "A");
   const count = (t: string) => String(mine.filter((s) => s.tier === t).length);
   return {

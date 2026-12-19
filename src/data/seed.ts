@@ -23,7 +23,8 @@ export const SEED_USERS: Seed[] = [
   { username: "maria.santos", password: "demo-pass", name: "Maria Santos (demo)", email: "maria@example.org", role: "volunteer", org: "Coastal youth group", location: "Glan", status: "pending", trained: false, createdAt: "2026-12-07" },
   { username: "reefwatch.kiamba", password: "demo-pass", name: "Reef Watch Kiamba (demo)", email: "rw@example.org", role: "volunteer", org: "Reef Watch", location: "Kiamba", status: "pending", trained: false, createdAt: "2026-12-08" },
 ];
-export interface Area { id: string; name: string; municipality: string; lat: number; lng: number; depthMin: number; depthMax: number; status: "open" | "closed" | "unpublished"; note: string }
+export interface Area { id: string; name: string; municipality: string; lat: number; lng: number; depthMin: number; depthMax: number; status: "open" | "closed" | "unpublished"; note: string;
+  polygon?: [number, number][]; announcement?: string; opens?: string; closes?: string }
 // Demo positions sit just off each municipality's coast; they are not real survey sites.
 export const AREAS: Area[] = [
   { id: "a1", name: "Site A (demo)", municipality: "Maasim", lat: 5.9, lng: 125.1, depthMin: 3, depthMax: 12, status: "open", note: "Fringing reef, sandy slope" },

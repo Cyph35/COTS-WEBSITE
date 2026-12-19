@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../../auth";
-import { initStore, surveys } from "../../store";
+import { areas as areasOf, initStore, surveys } from "../../store";
 import UploadSurvey from "./UploadSurvey";
 
 const gpx = `<gpx><trk><trkseg><trkpt lat="5.9" lon="125.1"><time>2026-12-01T01:00:00Z</time></trkpt><trkpt lat="5.9009" lon="125.1"><time>2026-12-01T01:01:00Z</time></trkpt></trkseg></trk></gpx>`;
@@ -35,3 +35,13 @@ test("a complete upload with GPX and a preset is saved as tier A, status Uploade
   expect(s).toMatchObject({ id: "sv12", tier: "A", status: "Uploaded", areaId: "a1" });
   expect(s.details?.videos[0].name).toBe("GH010042.MP4");
 }, 15000);
+
+test("only Open survey areas are offered (UC-21)", () => {
+  const list = JSON.parse(JSON.stringify(areasOf()));
+  list[0].status = "closed";
+  localStorage.setItem("cw_areas", JSON.stringify(list));
+  mount();
+  const names = [...(screen.getByLabelText(/^Survey area/) as HTMLSelectElement).options].map((o) => o.textContent);
+  expect(names.some((n) => n?.startsWith(list[0].name))).toBe(false);
+  expect(names.some((n) => n?.startsWith(list[1].name))).toBe(list[1].status === "open");
+});

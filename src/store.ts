@@ -1,4 +1,5 @@
-import { AREAS, SEED_USERS, SURVEYS, type AccountStatus, type Role, type Survey, type User } from "./data/seed";
+import { AREAS, SEED_USERS, SURVEYS, type AccountStatus, type Area, type Role, type Survey, type User } from "./data/seed";
+import { centroid, validateArea, type AreaForm } from "./logic/areas";
 import { validateRegistration, type RegisterForm } from "./logic/register";
 import { AIMS_2024, validateSet, type ThresholdSet } from "./logic/levels";
 import { demoFrames, recount, validBox, type Box } from "./logic/draft";
@@ -25,11 +26,12 @@ const audit = (action: string, target: string, details?: string, user = localSto
   try { localStorage.setItem(AKEY, JSON.stringify([...readLog(), { at: new Date().toISOString(), user, action, target, ...(details ? { details } : {}) }])); } catch { /* see above */ }
 };
 export const usernameTaken = (n: string) => users().some((u) => u.username.toLowerCase() === n.trim().toLowerCase());
-export const resetDemo = () => { localStorage.removeItem(AKEY); localStorage.removeItem(RKEY); localStorage.removeItem("cw_settings"); localStorage.removeItem(KEY); localStorage.removeItem("cw_surveys"); localStorage.removeItem("cw_user"); };
+export const resetDemo = () => { localStorage.removeItem(AKEY); localStorage.removeItem(RKEY); localStorage.removeItem(ZKEY); localStorage.removeItem("cw_settings"); localStorage.removeItem(KEY); localStorage.removeItem("cw_surveys"); localStorage.removeItem("cw_user"); };
 
 const SKEY = "cw_surveys";
 export const surveys = (): Survey[] => JSON.parse(localStorage.getItem(SKEY) ?? "[]");
 export function addSurvey(s: Omit<Survey, "id">): Survey {
+  if (areas().find((a) => a.id === s.areaId)?.status !== "open") throw new Error("This survey area is not open. Choose an Open area.");
   const list = surveys();
   const n = list.reduce((m, x) => Math.max(m, Number(x.id.slice(2)) || 0), 0) + 1;
   const row = { ...s, id: `sv${String(n).padStart(2, "0")}` };
@@ -67,9 +69,27 @@ export function generateReports(id: string) {
   const status = s.tier === "A" ? "Official" : "Approved";
   const done: Survey = { ...s, status, report: { by: me.username, at: new Date().toISOString() } };
   // Snapshot: a generated report never changes when later surveys, dates or settings change.
-  const rows = surveyReport(done, surveys().map((x) => (x.id === id ? done : x)), getSettings());
+  const rows = surveyReport(done, surveys().map((x) => (x.id === id ? done : x)), getSettings(), new Date(), areas());
   putSurvey({ ...done, report: { ...done.report!, rows } });
   audit("Reports generated", id, status);
+}
+
+// Survey areas (UC-20): the demo list until an administrator saves one.
+const ZKEY = "cw_areas";
+export const areas = (): Area[] => { try { const v = JSON.parse(localStorage.getItem(ZKEY) ?? "null"); return Array.isArray(v) ? v : AREAS; } catch { return AREAS; } };
+export function saveArea(f: AreaForm, id?: string): Area {
+  if (!users().some((u) => u.username === localStorage.getItem("cw_user") && u.role === "admin" && u.status === "approved")) throw new Error("Only an active administrator can manage survey areas.");
+  const list = areas();
+  const old = id ? list.find((a) => a.id === id) : undefined;
+  if (id && !old) throw new Error("Area not found.");
+  const e = validateArea(f, list, id);
+  if (Object.keys(e).length) throw new Error(Object.values(e).join(" "));
+  const a: Area = { id: old?.id ?? `a${list.reduce((m, x) => Math.max(m, Number(x.id.slice(1)) || 0), 0) + 1}`, name: f.name.trim(), municipality: f.municipality.trim(),
+    ...centroid(f.polygon), depthMin: f.depthMin, depthMax: f.depthMax, status: f.status, note: f.note.trim().slice(0, 300), polygon: f.polygon,
+    announcement: f.announcement.trim().slice(0, 500), opens: f.opens, closes: f.closes };
+  localStorage.setItem(ZKEY, JSON.stringify(old ? list.map((x) => (x.id === a.id ? a : x)) : [...list, a]));
+  audit(old ? "Area updated" : "Area created", a.name, `status ${a.status}`);
+  return a;
 }
 
 // Area reports (UC-22): snapshots, newest first.
@@ -80,8 +100,8 @@ export function generateAreaReport(areaId: string, from: string, to: string): Ar
   if (!me) throw new Error("Only an active analyst can export area reports.");
   const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
   if (!isDay(from) || !isDay(to) || from > to) throw new Error("Choose a period whose start is on or before its end.");
-  if (!AREAS.some((a) => a.id === areaId)) throw new Error("Unknown area.");
-  const r = buildAreaReport(areaId, from, to, surveys(), getSettings(), me.username);
+  if (!areas().some((a) => a.id === areaId)) throw new Error("Unknown area.");
+  const r = buildAreaReport(areaId, from, to, surveys(), getSettings(), me.username, new Date(), areas());
   if (!r) throw new Error("This area has no approved survey in that period. Nothing was saved.");
   localStorage.setItem(RKEY, JSON.stringify([...areaReports().reverse(), r]));
   audit("Area report generated", areaId, `${from} to ${to}, ${r.evidence.length - 1} surveys`);
@@ -177,7 +197,7 @@ export function saveSettings(s: ThresholdSet) {
 export const resetSettings = () => { if (localStorage.getItem(TKEY) === null) return; localStorage.removeItem(TKEY); audit("Settings reset to default", AIMS_2024.name); };
 
 // "Start fresh": empty lists (not missing keys), so initStore does not add the demo data back.
-export const startFresh = () => { resetDemo(); localStorage.setItem(KEY, "[]"); localStorage.setItem(SKEY, "[]"); };
+export const startFresh = () => { resetDemo(); localStorage.setItem(ZKEY, "[]"); localStorage.setItem(KEY, "[]"); localStorage.setItem(SKEY, "[]"); };
 export const needsFirstAdmin = () => !users().some((u) => u.role === "admin");
 // Only possible while no admin exists at all; afterwards admins are created from the Accounts page.
 export async function createFirstAdmin(f: RegisterForm): Promise<User> {
