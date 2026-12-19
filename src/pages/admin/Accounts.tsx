@@ -3,7 +3,7 @@ import { useAuth } from "../../auth";
 import type { AccountStatus, Role, User } from "../../data/seed";
 import { validateRegistration, type FormErrors } from "../../logic/register";
 import { ROLE_LABEL } from "../../nav";
-import { resetPassword, createStaff, isLastAdmin, setStatus, usernameTaken, users, type StaffForm } from "../../store";
+import { resetPassword, createStaff, isLastAdmin, setStatus, setTrained, usernameTaken, users, type StaffForm } from "../../store";
 import { Field, inputCls } from "../../ui";
 
 const EMPTY: StaffForm = { name: "", email: "", org: "", location: "", username: "", role: "pamo" };
@@ -21,6 +21,11 @@ export default function Accounts() {
   const act = (u: User, s: AccountStatus) => {
     try { setStatus(u.id, s); setMsg({ ok: true, text: `${u.name} is now ${STATUS_LABEL[s].toLowerCase()}.` }); }
     catch { setMsg({ ok: false, text: `${u.name} was changed elsewhere. The list is refreshed; check it and try again.` }); }
+    setList(users());
+  };
+  const train = (u: User) => {
+    try { setTrained(u.id, !u.trained); setMsg({ ok: true, text: `${u.name} is ${u.trained ? "no longer" : "now"} marked as trained.` }); }
+    catch (x) { setMsg({ ok: false, text: (x as Error).message }); }
     setList(users());
   };
   const [adding, setAdding] = useState(false);
@@ -51,7 +56,8 @@ export default function Accounts() {
     if (u.id === me?.id) return <span className="text-xs text-muted">Your account</span>;
     if (u.status === "pending") return <>{button(u, "approved")} {button(u, "rejected")}</>;
     if (u.status === "deactivated") return <>{button(u, "approved", "Reactivate")} {resetBtn(u)}</>;
-    if (u.status === "approved") return <>{isLastAdmin(u, list) ? <span className="text-xs text-muted">Last active administrator; cannot be deactivated</span> : button(u, "deactivated")} {resetBtn(u)}</>;
+    if (u.status === "approved") return <>{isLastAdmin(u, list) ? <span className="text-xs text-muted">Last active administrator; cannot be deactivated</span> : button(u, "deactivated")} {resetBtn(u)}
+      {u.role === "volunteer" && <> <button className={btn} aria-label={u.trained ? `Remove trained mark: ${u.name}` : `Mark as trained: ${u.name}`} onClick={() => train(u)}>{u.trained ? "Remove trained mark" : "Mark as trained"}</button></>}</>;
     return null;
   };
 
@@ -85,7 +91,7 @@ export default function Accounts() {
           <thead className="border-b border-line bg-slate-50"><tr>{["Name", "Username", "Role", "Organisation", "Status", "Created", "Actions"].map((h) => <th key={h} scope="col" className={th}>{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-line">
             {list.map((u) => (<tr key={u.id} className="hover:bg-slate-50">
-              <td className={`${td} font-medium`}>{u.name}</td><td className={td}>{u.username}</td><td className={td}>{ROLE_LABEL[u.role]}</td>
+              <td className={`${td} font-medium`}>{u.name}</td><td className={td}>{u.username}</td><td className={td}>{ROLE_LABEL[u.role]}{u.role === "volunteer" && u.trained && <span className="text-muted"> · trained</span>}</td>
               <td className={td}>{u.org}</td><td className={td}>{STATUS_LABEL[u.status]}</td><td className={td}>{u.createdAt}</td><td className={td}>{actions(u)}</td></tr>))}
           </tbody>
         </table>

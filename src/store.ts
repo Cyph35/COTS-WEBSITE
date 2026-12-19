@@ -33,12 +33,15 @@ const SKEY = "cw_surveys";
 export const surveys = (): Survey[] => JSON.parse(localStorage.getItem(SKEY) ?? "[]");
 export function addSurvey(s: Omit<Survey, "id">): Survey {
   if (areas().find((a) => a.id === s.areaId)?.status !== "open") throw new Error("This survey area is not open. Choose an Open area.");
+  const me = users().find((u) => u.username === localStorage.getItem("cw_user"));
+  const volunteer = me?.role === "volunteer";
+  if (volunteer && !me.trained && s.tier !== "C") throw new Error("Your account is not marked as trained, so this report can only be tier C. Check the expected result and send it again.");
   // The preset is copied onto the survey, so a later recalibration never changes the area of an earlier survey.
   const preset = s.details?.presetId ? presets().find((p) => p.id === s.details!.presetId && p.active) : undefined;
   if (s.details && !preset && (s.details.presetId || s.tier === "A")) throw new Error("This height preset is not available. Choose an active preset.");
   const list = surveys();
   const n = list.reduce((m, x) => Math.max(m, Number(x.id.slice(2)) || 0), 0) + 1;
-  const row = { ...s, ...(preset ? { details: { ...s.details!, preset } } : {}), id: `sv${String(n).padStart(2, "0")}` };
+  const row = { ...s, ...(preset ? { details: { ...s.details!, preset } } : {}), ...(volunteer ? { uploadedBy: me.username } : {}), id: `sv${String(n).padStart(2, "0")}` };
   localStorage.setItem(SKEY, JSON.stringify([...list, row]));
   audit("Survey created", row.id, `${row.areaId}, ${row.status}`);
   return row;
@@ -179,6 +182,11 @@ export function finishDraft(id: string) {
 
 export async function initStore() {
   if (!localStorage.getItem(SKEY)) localStorage.setItem(SKEY, JSON.stringify(SURVEYS));
+  // Demo rows saved by an older version have no uploader, which "My reports" needs.
+  else localStorage.setItem(SKEY, JSON.stringify(surveys().map((s) => {
+    const uploadedBy = s.uploadedBy ?? SURVEYS.find((d) => d.id === s.id && d.date === s.date && d.reporter === s.reporter)?.uploadedBy;
+    return uploadedBy ? { ...s, uploadedBy } : s;
+  })));
   if (localStorage.getItem(KEY)) return;
   save(await Promise.all(SEED_USERS.map(async ({ password, ...s }, i) => ({ ...s, id: `u${i + 1}`, passHash: await sha256(password) }))));
 }
@@ -203,6 +211,15 @@ export function setStatus(id: string, status: AccountStatus) {
   if (status !== "approved" && isLastAdmin(u, list)) throw new Error("last active admin");
   save(list.map((x) => (x.id === id ? { ...x, status } : x)));
   audit(status === "approved" ? (u.status === "deactivated" ? "Account reactivated" : "Account approved") : status === "rejected" ? "Account rejected" : "Account deactivated", u.username);
+}
+// UC-19: a trained volunteer's declared path length is accepted, so their reports can be more than tier C.
+export function setTrained(id: string, trained: boolean) {
+  const list = users();
+  if (!list.some((u) => u.username === localStorage.getItem("cw_user") && u.role === "admin" && u.status === "approved")) throw new Error("Only an active administrator can change the trained mark.");
+  const u = list.find((x) => x.id === id);
+  if (u?.role !== "volunteer" || u.status !== "approved") throw new Error("Only an active volunteer can be marked as trained.");
+  save(list.map((x) => (x.id === id ? { ...x, trained } : x)));
+  audit(trained ? "Volunteer marked as trained" : "Trained mark removed", u.username);
 }
 export const isLastAdmin = (u: User, list = users()) => u.role === "admin" && u.status === "approved" && list.filter((x) => x.role === "admin" && x.status === "approved").length === 1;
 

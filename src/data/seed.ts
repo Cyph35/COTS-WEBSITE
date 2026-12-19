@@ -41,7 +41,7 @@ export type PositionSource = "gpx" | "length" | "none";
 export interface VideoInfo { name: string; sizeMb: number; durationS: number; width: number; height: number }
 export interface GpxInfo { name: string; points: number; distanceM: number; start?: string; end?: string }
 export interface SurveyDetails {
-  presetId?: string; preset?: HeightPreset; secchiM: number; visibilityM: number; depthMin: number; depthMax: number; plannedSections: number; crew: string[];
+  presetId?: string; preset?: HeightPreset; secchiM?: number; visibilityM?: number; depthMin: number; depthMax: number; plannedSections?: number; crew: string[];
   sourceKind: SourceKind; positionSource: PositionSource; pathLengthM?: number; videos: VideoInfo[]; gpx?: GpxInfo;
 }
 // swathRangeM: largest minus smallest of the repeated tape measurements. Section length is derived: 100 / swathM.
@@ -67,12 +67,12 @@ export const SURVEYS: Survey[] = [
   { id: "sv01", areaId: "a1", date: "2026-11-21", tier: "A", status: "Official", cots: 14, areaM2: 16600, segments: [3, 1, 0, 2, 4, 1, 0, 2], minutes: 38, source: "sbps", reporter: "Analyst (demo)" },
   { id: "sv02", areaId: "a1", date: "2026-10-18", tier: "A", status: "Official", cots: 5, areaM2: 12000, segments: [1, 0, 2, 1, 0, 1], minutes: 35, source: "sbps", reporter: "Analyst (demo)" },
   { id: "sv03", areaId: "a2", date: "2026-11-18", tier: "A", status: "Official", cots: 6, areaM2: 24000, segments: [0, 1, 0, 0, 1, 2, 0, 0, 1, 0, 0, 1], minutes: 30, source: "sbps", reporter: "Analyst (demo)" },
-  { id: "sv04", areaId: "a2", date: "2026-12-03", tier: "B", status: "Approved", cots: 19, pathM: 1650, minutes: 24, source: "volunteer", reporter: "Volunteer Diver (demo)" },
+  { id: "sv04", areaId: "a2", date: "2026-12-03", tier: "B", status: "Approved", cots: 19, pathM: 1650, minutes: 24, source: "volunteer", reporter: "Volunteer Diver (demo)", uploadedBy: "volunteer1" },
   { id: "sv05", areaId: "a3", date: "2026-11-09", tier: "A", status: "Official", cots: 2, areaM2: 20000, segments: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0], minutes: 27, source: "sbps", reporter: "Analyst (demo)" },
   { id: "sv06", areaId: "a3", date: "2026-12-05", tier: "C", status: "Approved", cots: 11, minutes: 14, source: "public", reporter: "Community report (demo)" },
   { id: "sv07", areaId: "a4", date: "2026-11-27", tier: "A", status: "Official", cots: 1, areaM2: 24900, segments: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], minutes: 41, source: "sbps", reporter: "Analyst (demo)" },
   { id: "sv08", areaId: "a4", date: "2026-12-08", tier: "A", status: "Pending Review", cots: 9, areaM2: 26000, segments: [1, 0, 2, 0, 1, 0, 3, 0, 1, 0, 0, 1, 0], minutes: 40, source: "sbps", reporter: "PAMO Officer (demo)", uploadedBy: "pamo1" },
   { id: "sv09", areaId: "a5", date: "2026-10-30", tier: "A", status: "Official", cots: 0, areaM2: 22000, segments: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], minutes: 22, source: "sbps", reporter: "Analyst (demo)" },
-  { id: "sv10", areaId: "a5", date: "2026-12-07", tier: "B", status: "Pending Review", cots: 2, pathM: 1050, minutes: 17, source: "volunteer", reporter: "Volunteer Diver (demo)" },
+  { id: "sv10", areaId: "a5", date: "2026-12-07", tier: "B", status: "Pending Review", cots: 2, pathM: 1050, minutes: 17, source: "volunteer", reporter: "Volunteer Diver (demo)", uploadedBy: "volunteer1" },
   { id: "sv11", areaId: "a6", date: "2026-11-02", tier: "A", status: "Official", cots: 2, areaM2: 6500, segments: [1, 0, 1], minutes: 12, source: "sbps", reporter: "Analyst (demo)" },
 ];

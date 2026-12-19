@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import ChangePassword from "./pages/ChangePassword";
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { needsFirstAdmin, users } from "./store";
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { needsFirstAdmin, surveys, users } from "./store";
 import FirstAdmin from "./pages/FirstAdmin";
 import { AuthProvider, useAuth } from "./auth";
 import Layout from "./Layout";
@@ -15,6 +15,7 @@ import Areas from "./pages/admin/Areas";
 import Presets from "./pages/admin/Presets";
 import AreaReports, { AreaReportView } from "./pages/analyst/AreaReports";
 import Surveys from "./pages/Surveys";
+import OpenAreas from "./pages/OpenAreas";
 import SiteLevels from "./pages/SiteLevels";
 import Accounts from "./pages/admin/Accounts";
 import Settings from "./pages/analyst/Settings";
@@ -22,9 +23,8 @@ import AuditLog from "./pages/admin/AuditLog";
 import type { Role } from "./data/seed";
 import { useAuth as useRole } from "./auth";
 
-// Volunteers get their own start page later; until then they see a short notice.
 function Home() {
-  return useRole().user?.role === "volunteer" ? <p className="text-muted">Volunteer screens are built in a later step.</p> : <Overview />;
+  return useRole().user?.role === "volunteer" ? <OpenAreas /> : <Overview />;
 }
 
 // No administrator yet: nothing else is reachable until one is created. useAuth re-renders this after sign-in.
@@ -46,6 +46,13 @@ function Allow({ roles, children }: { roles: Role[]; children: React.ReactNode }
   const { user } = useAuth();
   return user && roles.includes(user.role) ? <>{children}</> : <p className="text-muted">Your role does not have access to this page.</p>;
 }
+// Table 33: a volunteer sees only the surveys they uploaded. Same message for a missing survey, so ids reveal nothing.
+function OwnIfVolunteer({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth(), { id } = useParams();
+  if (user?.role === "volunteer" && surveys().find((s) => s.id === id)?.uploadedBy !== user.username)
+    return <p>This is not one of your reports. <Link className="text-brand underline" to="/mine">Back to My reports</Link></p>;
+  return <>{children}</>;
+}
 export default function App() {
   return (
     <AuthProvider><BrowserRouter><FirstRun><Routes>
@@ -53,6 +60,8 @@ export default function App() {
       <Route element={<Private><Layout /></Private>}>
         <Route path="/" element={<Home />} />
         <Route path="/upload" element={<Allow roles={["pamo", "analyst"]}><UploadSurvey /></Allow>} />
+        <Route path="/new" element={<Allow roles={["volunteer"]}><UploadSurvey /></Allow>} />
+        <Route path="/mine" element={<Allow roles={["volunteer"]}><Surveys mine /></Allow>} />
         <Route path="/surveys" element={<Allow roles={["pamo", "analyst", "admin"]}><Surveys /></Allow>} />
         <Route path="/levels" element={<Allow roles={["pamo", "analyst", "admin"]}><SiteLevels /></Allow>} />
         <Route path="/settings" element={<Allow roles={["analyst"]}><Settings /></Allow>} />
@@ -62,9 +71,9 @@ export default function App() {
         <Route path="/presets" element={<Allow roles={["admin"]}><Presets /></Allow>} />
         <Route path="/reports" element={<Allow roles={["pamo", "analyst", "admin"]}><AreaReports /></Allow>} />
         <Route path="/reports/:rid" element={<Allow roles={["pamo", "analyst", "admin"]}><AreaReportView /></Allow>} />
-        <Route path="/surveys/:id/report" element={<Allow roles={["pamo", "analyst", "admin"]}><ReportPage /></Allow>} />
+        <Route path="/surveys/:id/report" element={<OwnIfVolunteer><ReportPage /></OwnIfVolunteer>} />
         <Route path="/surveys/:id/draft" element={<Allow roles={["pamo", "analyst"]}><DraftPage /></Allow>} />
-        <Route path="/surveys/:id" element={<Allow roles={["pamo", "analyst", "admin"]}><SurveyPage /></Allow>} />
+        <Route path="/surveys/:id" element={<OwnIfVolunteer><SurveyPage /></OwnIfVolunteer>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes></FirstRun></BrowserRouter></AuthProvider>

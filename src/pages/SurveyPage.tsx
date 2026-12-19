@@ -25,8 +25,8 @@ function Survey({ id }: { id?: string }) {
   const d = s.details;
   const rows: [string, string][] = [
     ["Area", areas().find((a) => a.id === s.areaId)?.name ?? "–"], ["Date", s.date], ["Status", s.status], ["Recorded by", s.reporter],
-    ...(d ? [["Videos", `${d.videos.length} file${d.videos.length === 1 ? "" : "s"}`], ["Secchi / visibility", `${d.secchiM} m / ${d.visibilityM} m`], ["Reef depth", `${d.depthMin} to ${d.depthMax} m`],
-      ["Planned sections", String(d.plannedSections)], ["Crew", d.crew.join(", ")], ["Path length", d.pathLengthM ? `${d.pathLengthM.toLocaleString()} m` : "Not known"]] as [string, string][] : []),
+    ...(d ? [["Videos", `${d.videos.length} file${d.videos.length === 1 ? "" : "s"}`], ["Secchi / visibility", `${d.secchiM ?? "–"} m / ${d.visibilityM ?? "–"} m`], ["Reef depth", `${d.depthMin} to ${d.depthMax} m`],
+      ["Planned sections", String(d.plannedSections ?? "Not given")], ["Crew", d.crew.join(", ") || "Not given"], ["Path length", d.pathLengthM ? `${d.pathLengthM.toLocaleString()} m` : "Not known"]] as [string, string][] : []),
     ...(s.review ? [["Reviewed by", `${s.review.by}, ${new Date(s.review.at).toLocaleString()}`], ["Remarks", s.review.remarks || "None"]] as [string, string][] : []),
   ];
   const waiting = s.status === "Pending Review";
@@ -35,7 +35,7 @@ function Survey({ id }: { id?: string }) {
     try { generateReports(s.id); } catch (e) { setReportError((e as Error).message); return; }
     const next = surveys().find((x) => x.id === s.id);
     setS(next);
-    try { if (next) downloadCsv(next); nav(`/surveys/${s.id}/report`); } catch { setReportError("Report saved, but the CSV download failed. Use Download CSV."); }
+    try { if (next) downloadCsv(next, me?.role); nav(`/surveys/${s.id}/report`); } catch { setReportError("Report saved, but the CSV download failed. Use Download CSV."); }
   };
   const draft = () => { try { openDraft(s.id); nav(`/surveys/${s.id}/draft`); } catch (e) { setError((e as Error).message); } };
   const own = !!me && isOwnSurvey(s, me);
@@ -57,7 +57,7 @@ function Survey({ id }: { id?: string }) {
       <div className="card divide-y divide-line">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 px-5 py-3 text-sm"><span className="text-muted">{k}</span><span className="text-right font-medium">{v}</span></div>)}</div>
       {note && <p className="text-sm text-muted">{note}</p>}
       {s.report ? <div className="flex flex-wrap gap-2"><Link className="h-9 rounded-md border border-brand px-4 py-2 text-sm font-semibold text-brand hover:bg-teal-50" to={`/surveys/${s.id}/report`}>View report (PDF)</Link>
-          <button className="h-9 rounded-md border border-slate-300 px-4 text-sm font-medium hover:bg-slate-50" onClick={() => downloadCsv(s)}>Download CSV</button></div>
+          <button className="h-9 rounded-md border border-slate-300 px-4 text-sm font-medium hover:bg-slate-50" onClick={() => downloadCsv(s, me?.role)}>Download CSV</button></div>
         : me?.role === "analyst" && s.status === "Approved" && <div className="flex flex-wrap items-center gap-3"><button className="h-9 rounded-md bg-brand px-4 text-sm font-semibold text-white" onClick={report}>Generate reports</button>
           <span className="text-sm text-muted">{s.tier === "A" ? "Creates the PDF and CSV and makes the survey Official." : "Creates the PDF and CSV. Tier B and C stay approved but unverified."}</span>
 </div>}

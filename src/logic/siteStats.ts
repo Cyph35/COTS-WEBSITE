@@ -30,7 +30,7 @@ export function areaStats(areas: Area[], surveys: Survey[], set = AIMS_2024, tod
     const cots = sum(officials.map((s) => s.cots)), areaM2 = sum(officials.map((s) => s.areaM2!));
     const segs = officials.flatMap((s) => s.segments ?? []), N = sum(segs), K = segs.length;
     return { ...base, cots, areaM2, density: (cots / areaM2) * 100, N, K, T: K ? N / K : undefined, level: levelOf(N, K, set),
-      turbid: officials.some((s) => s.details !== undefined && s.details.visibilityM < 6),
+      turbid: officials.some((s) => (s.details?.visibilityM ?? Infinity) < 6),
       clarityUnverified: officials.some((s) => !Number.isFinite(s.details?.visibilityM)) };
   });
   const ranked = rows.filter((r) => r.density !== undefined).map((r) => r.density!);

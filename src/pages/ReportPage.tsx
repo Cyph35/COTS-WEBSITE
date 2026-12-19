@@ -2,12 +2,17 @@ import { Link, useParams } from "react-router-dom";
 import { BRAND } from "../branding";
 import { surveyReport, toCsv } from "../logic/report";
 import { areas, getSettings, surveys } from "../store";
-import type { Survey } from "../data/seed";
+import { useAuth } from "../auth";
+import type { Role, Survey } from "../data/seed";
 
 const btn = "h-9 rounded-md border border-slate-300 px-3 text-sm font-medium hover:bg-slate-50";
 
-export function downloadCsv(s: Survey) {
-  const rows = s.report?.rows ?? surveyReport(s, surveys(), getSettings(), new Date(), areas());
+// Site level and rank pool other people's surveys; a volunteer sees only their own (Table 33).
+const POOLED = ["Site level", "Removal priority rank (%)"];
+const rowsFor = (s: Survey, role?: Role) => (s.report?.rows ?? surveyReport(s, surveys(), getSettings(), new Date(), areas())).filter(([k]) => role !== "volunteer" || !POOLED.includes(k));
+
+export function downloadCsv(s: Survey, role?: Role) {
+  const rows = rowsFor(s, role);
   // BOM so spreadsheet programs read UTF-8 (m²); the link is attached and revoked later for Firefox and Safari.
   const url = URL.createObjectURL(new Blob(["\uFEFF", toCsv(rows)], { type: "text/csv;charset=utf-8" }));
   const a = Object.assign(document.createElement("a"), { href: url, download: `cots-survey-${s.id}.csv` });
@@ -18,14 +23,15 @@ export function downloadCsv(s: Survey) {
 // shortcut: the PDF is the browser's Print > Save as PDF of this page; the backend will render it with ReportLab.
 export default function ReportPage() {
   const { id } = useParams();
+  const role = useAuth()?.user?.role;
   const s = surveys().find((x) => x.id === id);
   if (!s?.report) return <p>No report has been generated for this survey. <Link className="text-brand underline" to={`/surveys/${id}`}>Back to the survey</Link></p>;
-  const rows = s.report.rows ?? surveyReport(s, surveys(), getSettings(), new Date(), areas());
+  const rows = rowsFor(s, role);
   return (
     <div className="mx-auto max-w-3xl space-y-4 print:max-w-none">
       <div className="flex flex-wrap gap-2 print:hidden">
         <button className={btn} onClick={() => window.print()}>Print or save as PDF</button>
-        <button className={btn} onClick={() => downloadCsv(s)}>Download CSV</button>
+        <button className={btn} onClick={() => downloadCsv(s, role)}>Download CSV</button>
         <Link className={`${btn} inline-flex items-center`} to={`/surveys/${s.id}`}>Back to the survey</Link>
       </div>
       <article className="card space-y-4 p-6 print:border-0 print:p-0 print:shadow-none">

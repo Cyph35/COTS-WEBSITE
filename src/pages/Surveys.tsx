@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from "react-router-dom";
 import type { SurveyStatus } from "../data/seed";
+import { useAuth } from "../auth";
 import { TierBadge } from "../levelStyle";
 import { areas, surveys } from "../store";
 import { Field, inputCls } from "../ui";
@@ -10,18 +11,20 @@ const th = "px-4 py-2.5 text-xs font-medium uppercase tracking-wide text-muted";
 const td = "px-4 py-3";
 
 // Filters live in the URL so Back and shared links keep them.
-export default function Surveys() {
+// With `mine` it is the volunteer's "My reports": only their own uploads, and only those areas in the filter.
+export default function Surveys({ mine = false }: { mine?: boolean }) {
+  const me = useAuth()?.user;
   const [q, setQ] = useSearchParams();
   // Unknown URL values fall back to "All", so the dropdowns always match the table.
-  const AREAS = areas();
+  const all = surveys().filter((s) => !mine || s.uploadedBy === me?.username);
+  const AREAS = areas().filter((a) => !mine || all.some((s) => s.areaId === a.id));
   const status = STATUSES.find((s) => s === q.get("status")) ?? "", site = AREAS.find((a) => a.id === q.get("site"))?.id ?? "";
-  const all = surveys();
   const rows = all.filter((s) => (!status || s.status === status) && (!site || s.areaId === site)).sort((a, b) => b.date.localeCompare(a.date));
   const set = (k: string, v: string) => { const n = new URLSearchParams(q); if (v) n.set(k, v); else n.delete(k); setQ(n, { replace: true }); };
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <div><h1 className="text-xl font-semibold">Surveys</h1>
+      <div><h1 className="text-xl font-semibold">{mine ? "My reports" : "Surveys"}</h1>
         <p aria-live="polite" className="mt-0.5 text-sm text-muted">{rows.length} of {all.length} surveys</p></div>
 
       <div className="flex flex-wrap gap-4">
@@ -36,7 +39,7 @@ export default function Surveys() {
           <thead className="border-b border-line bg-slate-50"><tr>{["Survey", "Date", "Site", "Municipality", "Tier", "COTS", "Area", "Status"].map((h) =>
             <th key={h} scope="col" className={`${th} ${h === "COTS" || h === "Area" ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-line">
-            {rows.length === 0 && <tr><td colSpan={8} className={`${td} text-muted`}>No surveys match these filters.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={8} className={`${td} text-muted`}>{mine && !all.length ? "You have not sent a report yet." : "No surveys match these filters."}</td></tr>}
             {rows.map((s) => { const a = AREAS.find((x) => x.id === s.areaId);
               return (<tr key={s.id} className="hover:bg-slate-50">
                 <td className={td}><Link className="font-medium text-brand underline-offset-2 hover:underline" to={`/surveys/${s.id}`}>{s.id}</Link></td>

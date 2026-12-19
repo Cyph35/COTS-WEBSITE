@@ -1,5 +1,5 @@
 import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { CircleCheck, FileVideo, MapPinned, Upload, X } from "lucide-react";
 import { type GpxInfo, type PositionSource, type SourceKind, type Survey, type VideoInfo } from "../../data/seed";
 import { useAuth } from "../../auth";
@@ -8,7 +8,7 @@ import { TierBadge } from "../../levelStyle";
 import { parseGpx } from "../../logic/gpx";
 import { expectedTier } from "../../logic/tier";
 import { validateUpload, type UploadErrors } from "../../logic/uploadForm";
-import { addSurvey, areas, presets } from "../../store";
+import { addSurvey, areas, presets, users } from "../../store";
 
 const SOURCES: { v: SourceKind; l: string }[] = [
   { v: "sbps", l: "SBPS crew" }, { v: "trained_volunteer", l: "Trained volunteer" }, { v: "public", l: "Other volunteer or public report" },
@@ -32,12 +32,17 @@ const readVideo = (file: File) => new Promise<VideoInfo & { warn?: string }>((re
 });
 const mmss = (s: number) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "length unknown");
 
+// Also the volunteer "New report" form: there the account, not the form, says who recorded the video.
 export default function UploadSurvey() {
   const { user } = useAuth();
   const nav = useNavigate();
   const today = new Date().toLocaleDateString("en-CA");
+  const openAreas = areas().filter((a) => a.status === "open");
+  const asked = useSearchParams()[0].get("area");
+  const volunteer = user?.role === "volunteer";
+  const trained = !!users().find((u) => u.username === user?.username)?.trained; // read now: an administrator may have changed it since sign-in
   const active = presets().filter((p) => p.active);
-  const [f, setF] = useState({ areaId: "", sourceKind: "sbps" as SourceKind, reporter: "", date: today, secchi: "", visibility: "", depthMin: "", depthMax: "",
+  const [f, setF] = useState({ areaId: openAreas.find((a) => a.id === asked)?.id ?? "", sourceKind: "sbps" as SourceKind, reporter: "", date: today, secchi: "", visibility: "", depthMin: "", depthMax: "",
     sections: "", crew: user?.name.replace(" (demo)", "") ?? "", presetId: active[0]?.id ?? "", positionSource: "gpx" as PositionSource, pathLength: "" });
   const [videos, setVideos] = useState<(VideoInfo & { warn?: string })[]>([]);
   const [gpx, setGpx] = useState<GpxInfo | null>(null);
@@ -45,10 +50,12 @@ export default function UploadSurvey() {
   const [errs, setErrs] = useState<UploadErrors>({});
   const set = (k: keyof typeof f) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
 
+  const sourceKind: SourceKind = volunteer ? (trained ? "trained_volunteer" : "public") : f.sourceKind;
+  const reporter = volunteer ? user!.name : f.reporter;
   const preset = active.find((p) => p.id === f.presetId);
   const pathLengthM = f.positionSource === "gpx" ? gpx?.distanceM : f.positionSource === "length" ? Number(f.pathLength) || undefined : undefined;
-  const tier = useMemo(() => expectedTier({ hasGpx: f.positionSource === "gpx" && !!gpx, hasPreset: !!preset && f.positionSource === "gpx" && !!gpx, pathLengthM, source: f.sourceKind }),
-    [f.positionSource, gpx, preset, pathLengthM, f.sourceKind]);
+  const tier = useMemo(() => expectedTier({ hasGpx: f.positionSource === "gpx" && !!gpx, hasPreset: !!preset && f.positionSource === "gpx" && !!gpx, pathLengthM, source: sourceKind, untrained: volunteer && !trained }),
+    [f.positionSource, gpx, preset, pathLengthM, sourceKind, volunteer, trained]);
 
   const addVideos = async (e: ChangeEvent<HTMLInputElement>) => {
     const files = [...(e.target.files ?? [])];
@@ -65,20 +72,21 @@ export default function UploadSurvey() {
 
   const save = (analyze: boolean) => (ev: FormEvent) => {
     ev.preventDefault();
-    const e = validateUpload({ ...f, videoCount: videos.length, gpxOk: !!gpx }, today);
+    const e = validateUpload({ ...f, sourceKind, reporter, videoCount: videos.length, gpxOk: !!gpx }, today, volunteer);
     if (!analyze) { delete e.videoCount; delete e.positionSource; }
     setErrs(e);
     if (Object.keys(e).length) return;
     const crew = f.crew.split(",").map((c) => c.trim()).filter(Boolean);
+    const opt = (v: string) => (v.trim() ? Number(v) : undefined);
     let row: Survey;
     try { row = addSurvey({
       areaId: f.areaId, date: f.date, tier: tier.tier, status: analyze ? "Uploaded" : "Created", cots: 0, minutes: Math.round(videos.reduce((s, v) => s + v.durationS, 0) / 60),
-      source: f.sourceKind === "sbps" ? "sbps" : f.sourceKind === "trained_volunteer" ? "volunteer" : "public",
-      reporter: f.sourceKind === "sbps" ? user!.name : f.reporter.trim(), uploadedBy: user!.username,
-      details: { presetId: tier.tier === "A" ? preset?.id : undefined, secchiM: Number(f.secchi), visibilityM: Number(f.visibility), depthMin: Number(f.depthMin), depthMax: Number(f.depthMax),
-        plannedSections: Number(f.sections), crew, sourceKind: f.sourceKind, positionSource: f.positionSource, pathLengthM: pathLengthM ? Math.round(pathLengthM) : undefined,
+      source: sourceKind === "sbps" ? "sbps" : sourceKind === "trained_volunteer" ? "volunteer" : "public",
+      reporter: sourceKind === "sbps" ? user!.name : reporter.trim(), uploadedBy: user!.username,
+      details: { presetId: tier.tier === "A" ? preset?.id : undefined, secchiM: opt(f.secchi), visibilityM: opt(f.visibility), depthMin: Number(f.depthMin), depthMax: Number(f.depthMax),
+        plannedSections: opt(f.sections), crew, sourceKind, positionSource: f.positionSource, pathLengthM: pathLengthM ? Math.round(pathLengthM) : undefined,
         videos: videos.map(({ warn: _w, ...v }) => v), gpx: gpx ?? undefined },
-    } as Omit<Survey, "id">); } catch (x) { const m = (x as Error).message; setErrs(/preset/.test(m) ? { presetId: m } : { areaId: m }); return; }
+    } as Omit<Survey, "id">); } catch (x) { const m = (x as Error).message; setErrs(/preset/.test(m) ? { presetId: m } : /trained/.test(m) ? { positionSource: m } : { areaId: m }); return; }
     nav(`/surveys/${row.id}`);
   };
 
@@ -87,7 +95,8 @@ export default function UploadSurvey() {
   return (
     <form onSubmit={save(true)} noValidate className="mx-auto max-w-6xl space-y-6">
       <div>
-        <h1 className="text-xl font-semibold">Upload survey</h1>
+        <h1 className="text-xl font-semibold">{volunteer ? "New report" : "Upload survey"}</h1>
+        {volunteer && <p className="mt-0.5 text-sm text-muted">Secchi depth, visibility, sections and crew are optional.</p>}
         <ol className="mt-2 flex gap-2 text-sm" aria-label="Steps">
           {["Details and files", "Analyzing", "Result"].map((s, i) => (
             <li key={s} aria-current={i === 0 ? "step" : undefined} className={`flex items-center gap-2 ${i === 0 ? "font-semibold text-brand" : "text-muted"}`}>
@@ -101,13 +110,13 @@ export default function UploadSurvey() {
           <section className={card}>
             <h2 className="font-semibold">Survey details</h2>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Survey area" error={errs.areaId}>
+              <Field label="Survey area" error={errs.areaId} hint={openAreas.find((a) => a.id === f.areaId)?.announcement}>
                 <select className={inputCls} value={f.areaId} onChange={set("areaId")}><option value="">Choose an area</option>
-                  {areas().filter((a) => a.status === "open").map((a) => <option key={a.id} value={a.id}>{a.name} · {a.municipality}</option>)}</select></Field>
+                  {openAreas.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.municipality}</option>)}</select></Field>
               <Field label="Survey date" error={errs.date}><input type="date" max={today} className={inputCls} value={f.date} onChange={set("date")} /></Field>
-              <Field label="Who recorded the video" error={errs.sourceKind}>
-                <select className={inputCls} value={f.sourceKind} onChange={set("sourceKind")}>{SOURCES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}</select></Field>
-              {f.sourceKind !== "sbps" && <Field label="Reported by" error={errs.reporter} hint="Name of the volunteer or group."><input className={inputCls} value={f.reporter} onChange={set("reporter")} /></Field>}
+              {!volunteer && <Field label="Who recorded the video" error={errs.sourceKind}>
+                <select className={inputCls} value={f.sourceKind} onChange={set("sourceKind")}>{SOURCES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}</select></Field>}
+              {!volunteer && f.sourceKind !== "sbps" && <Field label="Reported by" error={errs.reporter} hint="Name of the volunteer or group."><input className={inputCls} value={f.reporter} onChange={set("reporter")} /></Field>}
               <Field label="Secchi depth (m)" error={errs.secchi}><input inputMode="decimal" className={inputCls} value={f.secchi} onChange={set("secchi")} /></Field>
               <Field label="Horizontal visibility (m)" error={errs.visibility}><input inputMode="decimal" className={inputCls} value={f.visibility} onChange={set("visibility")} /></Field>
               <Field label="Reef depth, shallowest (m)" error={errs.depthMin}><input inputMode="decimal" className={inputCls} value={f.depthMin} onChange={set("depthMin")} /></Field>
@@ -171,7 +180,8 @@ export default function UploadSurvey() {
           </section>
           <div className="flex flex-col gap-2">
             <button className="flex w-full items-center justify-center gap-2 rounded-md bg-brand font-medium text-white hover:bg-brand-dark"><Upload size={18} aria-hidden /> Upload and analyze</button>
-            <button type="button" onClick={save(false)} className="w-full rounded-md border border-slate-300 bg-white font-medium hover:bg-slate-50">Save as draft</button>
+            {/* Nothing can add the video to a saved draft yet, so volunteers do not get one. */}
+            {!volunteer && <button type="button" onClick={save(false)} className="w-full rounded-md border border-slate-300 bg-white font-medium hover:bg-slate-50">Save as draft</button>}
           </div>
         </aside>
       </div>
