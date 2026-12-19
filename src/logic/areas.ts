@@ -6,7 +6,7 @@ export type AreaForm = Pick<Area, "name" | "municipality" | "depthMin" | "depthM
 export type AreaErrors = Partial<Record<"name" | "municipality" | "depth" | "status" | "polygon" | "closes", string>>;
 
 const STATUSES: Area["status"][] = ["unpublished", "open", "closed"];
-const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
+export const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
 
 export function validateArea(f: AreaForm, others: Pick<Area, "id" | "name">[], editing?: string): AreaErrors {
   const e: AreaErrors = {};

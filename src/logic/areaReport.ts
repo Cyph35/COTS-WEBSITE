@@ -13,7 +13,7 @@ export interface AreaReport {
 
 const verification = (s: Survey) => s.status === "Official" ? "Official" : s.tier === "A" ? "Approved, not yet Official" : `Unverified (tier ${s.tier})`;
 const position = (s: Survey) => s.details?.positionSource === "gpx" || (!s.details && s.tier === "A") ? "GPX track" : s.details?.positionSource ?? "not recorded";
-const scale = (s: Survey) => s.tier === "A" ? `height preset${s.details?.presetId ? ` ${s.details.presetId}` : ""}` : s.tier === "B" ? "declared path length" : "none";
+const scale = (s: Survey) => s.tier === "A" ? `height preset${s.details?.preset ? ` ${s.details.preset.name}, swath ${s.details.preset.swathM} m` : " (values not recorded)"}` : s.tier === "B" ? "declared path length" : "none";
 
 export function buildAreaReport(areaId: string, from: string, to: string, all: Survey[], set: ThresholdSet, by: string, now = new Date(), areaList: Area[] = AREAS): AreaReport | null {
   const area = areaList.find((a) => a.id === areaId);

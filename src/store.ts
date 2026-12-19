@@ -1,5 +1,6 @@
-import { AREAS, SEED_USERS, SURVEYS, type AccountStatus, type Area, type Role, type Survey, type User } from "./data/seed";
+import { AREAS, PRESETS, SEED_USERS, SURVEYS, type AccountStatus, type Area, type HeightPreset, type Role, type Survey, type User } from "./data/seed";
 import { centroid, validateArea, type AreaForm } from "./logic/areas";
+import { localToday, validatePreset, type PresetForm } from "./logic/presets";
 import { validateRegistration, type RegisterForm } from "./logic/register";
 import { AIMS_2024, validateSet, type ThresholdSet } from "./logic/levels";
 import { demoFrames, recount, validBox, type Box } from "./logic/draft";
@@ -26,15 +27,18 @@ const audit = (action: string, target: string, details?: string, user = localSto
   try { localStorage.setItem(AKEY, JSON.stringify([...readLog(), { at: new Date().toISOString(), user, action, target, ...(details ? { details } : {}) }])); } catch { /* see above */ }
 };
 export const usernameTaken = (n: string) => users().some((u) => u.username.toLowerCase() === n.trim().toLowerCase());
-export const resetDemo = () => { localStorage.removeItem(AKEY); localStorage.removeItem(RKEY); localStorage.removeItem(ZKEY); localStorage.removeItem("cw_settings"); localStorage.removeItem(KEY); localStorage.removeItem("cw_surveys"); localStorage.removeItem("cw_user"); };
+export const resetDemo = () => { localStorage.removeItem(AKEY); localStorage.removeItem(RKEY); localStorage.removeItem(ZKEY); localStorage.removeItem(PKEY); localStorage.removeItem("cw_settings"); localStorage.removeItem(KEY); localStorage.removeItem("cw_surveys"); localStorage.removeItem("cw_user"); };
 
 const SKEY = "cw_surveys";
 export const surveys = (): Survey[] => JSON.parse(localStorage.getItem(SKEY) ?? "[]");
 export function addSurvey(s: Omit<Survey, "id">): Survey {
   if (areas().find((a) => a.id === s.areaId)?.status !== "open") throw new Error("This survey area is not open. Choose an Open area.");
+  // The preset is copied onto the survey, so a later recalibration never changes the area of an earlier survey.
+  const preset = s.details?.presetId ? presets().find((p) => p.id === s.details!.presetId && p.active) : undefined;
+  if (s.details && !preset && (s.details.presetId || s.tier === "A")) throw new Error("This height preset is not available. Choose an active preset.");
   const list = surveys();
   const n = list.reduce((m, x) => Math.max(m, Number(x.id.slice(2)) || 0), 0) + 1;
-  const row = { ...s, id: `sv${String(n).padStart(2, "0")}` };
+  const row = { ...s, ...(preset ? { details: { ...s.details!, preset } } : {}), id: `sv${String(n).padStart(2, "0")}` };
   localStorage.setItem(SKEY, JSON.stringify([...list, row]));
   audit("Survey created", row.id, `${row.areaId}, ${row.status}`);
   return row;
@@ -75,6 +79,22 @@ export function generateReports(id: string) {
 }
 
 // Survey areas (UC-20): the demo list until an administrator saves one.
+const PKEY = "cw_presets";
+export const presets = (): HeightPreset[] => { try { const v = JSON.parse(localStorage.getItem(PKEY) ?? "null"); return Array.isArray(v) ? v : PRESETS; } catch { return PRESETS; } };
+export function savePreset(f: PresetForm, id?: string): HeightPreset {
+  if (!users().some((u) => u.username === localStorage.getItem("cw_user") && u.role === "admin" && u.status === "approved")) throw new Error("Only an active administrator can manage height presets.");
+  const list = presets();
+  const old = id ? list.find((p) => p.id === id) : undefined;
+  if (id && !old) throw new Error("Height preset not found.");
+  const e = validatePreset(f, list, localToday(), id);
+  if (Object.keys(e).length) throw new Error(Object.values(e).join(" "));
+  const p: HeightPreset = { id: old?.id ?? `p${list.reduce((m, x) => Math.max(m, Number(x.id.slice(1)) || 0), 0) + 1}`, name: f.name.trim(), heightM: f.heightM,
+    swathM: f.swathM, swathRangeM: f.swathRangeM, laybackM: f.laybackM, calibratedOn: f.calibratedOn, active: f.active };
+  localStorage.setItem(PKEY, JSON.stringify(old ? list.map((x) => (x.id === p.id ? p : x)) : [...list, p]));
+  audit(old ? "Height preset updated" : "Height preset created", p.name, `swath ${p.swathM} m, layback ${p.laybackM} m, calibrated ${p.calibratedOn}, ${p.active ? "active" : "inactive"}`);
+  return p;
+}
+
 const ZKEY = "cw_areas";
 export const areas = (): Area[] => { try { const v = JSON.parse(localStorage.getItem(ZKEY) ?? "null"); return Array.isArray(v) ? v : AREAS; } catch { return AREAS; } };
 export function saveArea(f: AreaForm, id?: string): Area {
@@ -197,7 +217,7 @@ export function saveSettings(s: ThresholdSet) {
 export const resetSettings = () => { if (localStorage.getItem(TKEY) === null) return; localStorage.removeItem(TKEY); audit("Settings reset to default", AIMS_2024.name); };
 
 // "Start fresh": empty lists (not missing keys), so initStore does not add the demo data back.
-export const startFresh = () => { resetDemo(); localStorage.setItem(ZKEY, "[]"); localStorage.setItem(KEY, "[]"); localStorage.setItem(SKEY, "[]"); };
+export const startFresh = () => { resetDemo(); localStorage.setItem(ZKEY, "[]"); localStorage.setItem(PKEY, "[]"); localStorage.setItem(KEY, "[]"); localStorage.setItem(SKEY, "[]"); };
 export const needsFirstAdmin = () => !users().some((u) => u.role === "admin");
 // Only possible while no admin exists at all; afterwards admins are created from the Accounts page.
 export async function createFirstAdmin(f: RegisterForm): Promise<User> {

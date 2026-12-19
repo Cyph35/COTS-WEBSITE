@@ -41,14 +41,15 @@ export type PositionSource = "gpx" | "length" | "none";
 export interface VideoInfo { name: string; sizeMb: number; durationS: number; width: number; height: number }
 export interface GpxInfo { name: string; points: number; distanceM: number; start?: string; end?: string }
 export interface SurveyDetails {
-  presetId?: string; secchiM: number; visibilityM: number; depthMin: number; depthMax: number; plannedSections: number; crew: string[];
+  presetId?: string; preset?: HeightPreset; secchiM: number; visibilityM: number; depthMin: number; depthMax: number; plannedSections: number; crew: string[];
   sourceKind: SourceKind; positionSource: PositionSource; pathLengthM?: number; videos: VideoInfo[]; gpx?: GpxInfo;
 }
-export interface HeightPreset { id: string; name: string; swathM: number; laybackM: number }
+// swathRangeM: largest minus smallest of the repeated tape measurements. Section length is derived: 100 / swathM.
+export interface HeightPreset { id: string; name: string; heightM: number; swathM: number; swathRangeM: number; laybackM: number; calibratedOn: string; active: boolean }
 // Demo presets: the swath comes from filming a tape measure on the seabed once per camera height.
 export const PRESETS: HeightPreset[] = [
-  { id: "p1", name: "Tow height 1.5 m", swathM: 2.0, laybackM: 6 },
-  { id: "p2", name: "Tow height 2.0 m", swathM: 2.8, laybackM: 6 },
+  { id: "p1", name: "Tow height 1.5 m", heightM: 1.5, swathM: 2.0, swathRangeM: 0.1, laybackM: 6, calibratedOn: "2026-10-12", active: true },
+  { id: "p2", name: "Tow height 2.0 m", heightM: 2, swathM: 2.8, swathRangeM: 0.2, laybackM: 6, calibratedOn: "2026-10-12", active: true },
 ];
 export interface Survey {
   id: string; areaId: string; date: string; tier: Tier; status: SurveyStatus; cots: number;

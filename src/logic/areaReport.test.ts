@@ -34,3 +34,10 @@ test("pending, rejected and out-of-period surveys are left out; none left gives 
   expect(buildAreaReport("a2", "2025-01-01", "2025-12-31", SURVEYS, AIMS_2024, "analyst1", now)).toBeNull();
   expect(buildAreaReport("a4", "2026-12-01", "2026-12-31", SURVEYS, AIMS_2024, "analyst1", now)).toBeNull(); // sv08 is only Pending Review
 });
+
+test("scale source names the preset and swath saved with the survey, not its id", () => {
+  const preset = { id: "p1", name: "Tow height 1.5 m", heightM: 1.5, swathM: 2, swathRangeM: 0.1, laybackM: 6, calibratedOn: "2026-10-12", active: true };
+  const s = { ...SURVEYS.find((x) => x.id === "sv03")!, details: { presetId: "p1", preset, positionSource: "gpx" } } as (typeof SURVEYS)[number];
+  const r = buildAreaReport("a2", "2026-11-01", "2026-12-31", [s], AIMS_2024, "analyst1", new Date("2026-12-19"))!;
+  expect(r.evidence[1][r.evidence[0].indexOf("Scale source")]).toBe("height preset Tow height 1.5 m, swath 2 m");
+});

@@ -1,14 +1,14 @@
 import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { CircleCheck, FileVideo, MapPinned, Upload, X } from "lucide-react";
-import { PRESETS, type GpxInfo, type PositionSource, type SourceKind, type Survey, type VideoInfo } from "../../data/seed";
+import { type GpxInfo, type PositionSource, type SourceKind, type Survey, type VideoInfo } from "../../data/seed";
 import { useAuth } from "../../auth";
 import { Field, inputCls } from "../../ui";
 import { TierBadge } from "../../levelStyle";
 import { parseGpx } from "../../logic/gpx";
 import { expectedTier } from "../../logic/tier";
 import { validateUpload, type UploadErrors } from "../../logic/uploadForm";
-import { addSurvey, areas } from "../../store";
+import { addSurvey, areas, presets } from "../../store";
 
 const SOURCES: { v: SourceKind; l: string }[] = [
   { v: "sbps", l: "SBPS crew" }, { v: "trained_volunteer", l: "Trained volunteer" }, { v: "public", l: "Other volunteer or public report" },
@@ -36,15 +36,16 @@ export default function UploadSurvey() {
   const { user } = useAuth();
   const nav = useNavigate();
   const today = new Date().toLocaleDateString("en-CA");
+  const active = presets().filter((p) => p.active);
   const [f, setF] = useState({ areaId: "", sourceKind: "sbps" as SourceKind, reporter: "", date: today, secchi: "", visibility: "", depthMin: "", depthMax: "",
-    sections: "", crew: user?.name.replace(" (demo)", "") ?? "", presetId: PRESETS[0].id, positionSource: "gpx" as PositionSource, pathLength: "" });
+    sections: "", crew: user?.name.replace(" (demo)", "") ?? "", presetId: active[0]?.id ?? "", positionSource: "gpx" as PositionSource, pathLength: "" });
   const [videos, setVideos] = useState<(VideoInfo & { warn?: string })[]>([]);
   const [gpx, setGpx] = useState<GpxInfo | null>(null);
   const [gpxErr, setGpxErr] = useState("");
   const [errs, setErrs] = useState<UploadErrors>({});
   const set = (k: keyof typeof f) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
 
-  const preset = PRESETS.find((p) => p.id === f.presetId);
+  const preset = active.find((p) => p.id === f.presetId);
   const pathLengthM = f.positionSource === "gpx" ? gpx?.distanceM : f.positionSource === "length" ? Number(f.pathLength) || undefined : undefined;
   const tier = useMemo(() => expectedTier({ hasGpx: f.positionSource === "gpx" && !!gpx, hasPreset: !!preset && f.positionSource === "gpx" && !!gpx, pathLengthM, source: f.sourceKind }),
     [f.positionSource, gpx, preset, pathLengthM, f.sourceKind]);
@@ -74,10 +75,10 @@ export default function UploadSurvey() {
       areaId: f.areaId, date: f.date, tier: tier.tier, status: analyze ? "Uploaded" : "Created", cots: 0, minutes: Math.round(videos.reduce((s, v) => s + v.durationS, 0) / 60),
       source: f.sourceKind === "sbps" ? "sbps" : f.sourceKind === "trained_volunteer" ? "volunteer" : "public",
       reporter: f.sourceKind === "sbps" ? user!.name : f.reporter.trim(), uploadedBy: user!.username,
-      details: { presetId: f.positionSource === "gpx" ? f.presetId : undefined, secchiM: Number(f.secchi), visibilityM: Number(f.visibility), depthMin: Number(f.depthMin), depthMax: Number(f.depthMax),
+      details: { presetId: tier.tier === "A" ? preset?.id : undefined, secchiM: Number(f.secchi), visibilityM: Number(f.visibility), depthMin: Number(f.depthMin), depthMax: Number(f.depthMax),
         plannedSections: Number(f.sections), crew, sourceKind: f.sourceKind, positionSource: f.positionSource, pathLengthM: pathLengthM ? Math.round(pathLengthM) : undefined,
         videos: videos.map(({ warn: _w, ...v }) => v), gpx: gpx ?? undefined },
-    } as Omit<Survey, "id">); } catch (x) { setErrs({ areaId: (x as Error).message }); return; }
+    } as Omit<Survey, "id">); } catch (x) { const m = (x as Error).message; setErrs(/preset/.test(m) ? { presetId: m } : { areaId: m }); return; }
     nav(`/surveys/${row.id}`);
   };
 
@@ -152,8 +153,8 @@ export default function UploadSurvey() {
                   {gpx && <p className="mt-2 flex items-start gap-1.5 text-sm"><CircleCheck size={16} className="mt-0.5 text-brand" aria-hidden /><span><b>{gpx.name}</b><br /><span className="text-muted">{gpx.points} points · {Math.round(gpx.distanceM).toLocaleString()} m</span></span></p>}
                   {gpxErr && <p role="alert" className="mt-2 text-xs text-red-700">{gpxErr}</p>}
                 </div>
-                <Field label="Camera height preset" hint={preset ? `Swath ${preset.swathM} m, cable layback ${preset.laybackM} m.` : "No preset: count and path length only, no area."}>
-                  <select className={inputCls} value={f.presetId} onChange={set("presetId")}><option value="">No preset</option>{PRESETS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+                <Field label="Camera height preset" error={errs.presetId} hint={preset ? `Swath ${preset.swathM} m, cable layback ${preset.laybackM} m.` : "No preset: count and path length only, no area."}>
+                  <select className={inputCls} value={f.presetId} onChange={set("presetId")}><option value="">No preset</option>{active.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
               </div>
             )}
             {f.positionSource === "length" && <div className="max-w-xs"><Field label="Path length (m)" error={errs.pathLength} hint="Measured from a marked transect or a map."><input inputMode="decimal" className={inputCls} value={f.pathLength} onChange={set("pathLength")} /></Field></div>}

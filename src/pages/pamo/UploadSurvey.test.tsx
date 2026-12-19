@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../../auth";
-import { areas as areasOf, initStore, surveys } from "../../store";
+import { areas as areasOf, initStore, presets, surveys } from "../../store";
 import UploadSurvey from "./UploadSurvey";
 
 const gpx = `<gpx><trk><trkseg><trkpt lat="5.9" lon="125.1"><time>2026-12-01T01:00:00Z</time></trkpt><trkpt lat="5.9009" lon="125.1"><time>2026-12-01T01:01:00Z</time></trkpt></trkseg></trk></gpx>`;
@@ -44,4 +44,30 @@ test("only Open survey areas are offered (UC-21)", () => {
   const names = [...(screen.getByLabelText(/^Survey area/) as HTMLSelectElement).options].map((o) => o.textContent);
   expect(names.some((n) => n?.startsWith(list[0].name))).toBe(false);
   expect(names.some((n) => n?.startsWith(list[1].name))).toBe(list[1].status === "open");
+});
+
+test("only active height presets are offered, and an empty list still opens the page (UC-17)", () => {
+  localStorage.setItem("cw_presets", JSON.stringify(presets().map((p) => ({ ...p, active: p.id === "p2" }))));
+  const { unmount } = mount();
+  const sel = () => screen.getByLabelText(/^Camera height preset/) as HTMLSelectElement;
+  expect([...sel().options].map((o) => o.value)).toEqual(["", "p2"]);
+  expect(sel().value).toBe("p2");
+  unmount();
+  localStorage.setItem("cw_presets", "[]");
+  mount();
+  expect(sel().value).toBe("");
+});
+
+test("a draft without a GPX track is not tier A, so it stores no preset, even when the preset was just made inactive", async () => {
+  mount();
+  type(/survey area/i, "a1"); type(/secchi/i, "8"); type(/horizontal visibility/i, "10"); type(/shallowest/i, "3"); type(/deepest/i, "9");
+  localStorage.setItem("cw_presets", JSON.stringify(presets().map((p) => ({ ...p, active: false }))));
+  type(/planned number/i, "20");
+  fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
+  await screen.findByText("saved page");
+  const s = surveys().at(-1)!;
+  expect(s.status).toBe("Created");
+  expect(s.tier).toBe("C");
+  expect(s.details!.presetId).toBeUndefined();
+  expect(s.details!.preset).toBeUndefined();
 });

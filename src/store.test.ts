@@ -1,4 +1,4 @@
-import { addSurvey, areas, areaReports, saveArea, auditLog, editBox, generateAreaReport, generateReports, resetPassword, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
+import { addSurvey, presets, savePreset, areas, areaReports, saveArea, auditLog, editBox, generateAreaReport, generateReports, resetPassword, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
 import { SURVEYS } from "./data/seed";
 import { AIMS_2024 } from "./logic/levels";
 import { validateRegistration } from "./logic/register";
@@ -391,4 +391,44 @@ describe("survey areas", () => {
 test("a survey can only be added to an Open area (UC-21)", () => {
   expect(() => addSurvey({ ...SURVEYS[0], areaId: "a6" })).toThrow(/not open/);
   expect(() => addSurvey({ ...SURVEYS[0], areaId: "zz" })).toThrow(/not open/);
+});
+
+describe("height presets (UC-17)", () => {
+  const as = (u: string) => localStorage.setItem("cw_user", u);
+  const form = { name: "Tow height 3 m", heightM: 3, swathM: 4, swathRangeM: 0.2, laybackM: 8, calibratedOn: "2026-12-01", active: true };
+  const upload = (presetId?: string) => addSurvey({ ...SURVEYS[0], details: { presetId, secchiM: 8, visibilityM: 8, depthMin: 3, depthMax: 9, plannedSections: 5, crew: ["A"], sourceKind: "sbps", positionSource: "gpx", videos: [] } });
+  test("admin creates and edits a preset; logged with its swath", () => {
+    as("admin1");
+    const p = savePreset({ ...form, name: " Tow height 3 m " });
+    expect(presets().at(-1)).toEqual({ id: "p3", ...form });
+    expect(auditLog()[0]).toMatchObject({ action: "Height preset created", target: "Tow height 3 m" });
+    savePreset({ ...form, swathM: 4.4 }, p.id);
+    expect(presets().length).toBe(3);
+    expect(auditLog()[0]).toMatchObject({ action: "Height preset updated" });
+    expect(auditLog()[0].details).toContain("swath 4.4 m");
+  });
+  test("only an active admin; invalid forms are refused", () => {
+    as("analyst1");
+    expect(() => savePreset(form)).toThrow(/administrator/);
+    as("admin1");
+    expect(() => savePreset({ ...form, swathM: 0 })).toThrow(/swath/i);
+    expect(() => savePreset(form, "nope")).toThrow(/not found/);
+  });
+  test("a survey keeps the preset values it was uploaded with", () => {
+    const s = upload("p1");
+    as("admin1");
+    savePreset({ ...form, name: "Renamed", swathM: 9 }, "p1");
+    expect(surveys().find((x) => x.id === s.id)!.details!.preset).toMatchObject({ name: "Tow height 1.5 m", swathM: 2 });
+  });
+  test("tier A needs an active preset that exists", () => {
+    expect(() => upload("zz")).toThrow(/preset/);
+    expect(() => upload()).toThrow(/preset/);
+    as("admin1");
+    savePreset({ ...form, active: false }, "p1");
+    expect(() => upload("p1")).toThrow(/preset/);
+  });
+  test("start fresh leaves no presets", () => {
+    startFresh();
+    expect(presets()).toEqual([]);
+  });
 });
