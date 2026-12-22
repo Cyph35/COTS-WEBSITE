@@ -26,3 +26,6 @@ button, a, input, select { min-height: 44px; }
 .map-imagery .map-place i { background: #fff; border-color: #000; }
 /* sr-only labels are absolutely positioned; without this they escape table scroll boxes and widen the page on phones */
 .overflow-x-auto { position: relative; }
+
+/* Printed reports: page number bottom right, as in the team's report format (Chrome 131+, Firefox). */
+@page { margin: 18mm 16mm; @bottom-right { content: counter(page) " / " counter(pages); font-size: 9pt; color: #888; } }
