@@ -58,6 +58,11 @@ export default function Login() {
 
       <section className="flex items-center justify-center overflow-y-auto p-6">
         <div className="w-full max-w-sm space-y-4">
+          {/* Phones hide the photo panel, so the name and purpose go here instead. */}
+          <div className="space-y-1 pb-2 md:hidden">
+            <div className="flex items-center gap-2 text-lg font-semibold text-brand"><Waves aria-hidden /> {BRAND.app}</div>
+            <h1 className="text-sm text-muted">{BRAND.headline}</h1>
+          </div>
           {sent ? (
             <div className="space-y-4 rounded-2xl border border-emerald-200 bg-white p-6">
               <CircleCheck className="text-brand" size={32} aria-hidden />

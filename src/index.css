@@ -24,3 +24,5 @@ button, a, input, select { min-height: 44px; }
 .map-note { max-width: 18rem; white-space: normal; }
 .map-imagery .map-place span { color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; }
 .map-imagery .map-place i { background: #fff; border-color: #000; }
+/* sr-only labels are absolutely positioned; without this they escape table scroll boxes and widen the page on phones */
+.overflow-x-auto { position: relative; }
