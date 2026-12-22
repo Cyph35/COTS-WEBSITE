@@ -9,3 +9,12 @@ export function Field({ label, error, hint, children }: { label: string; error?:
     </label>
   );
 }
+
+// One look for every demo-only control, so presenters and reviewers can tell them from real actions.
+export function DemoButton({ children, onClick, className = "" }: { children: ReactNode; onClick: () => void; className?: string }) {
+  return (
+    <button type="button" onClick={onClick}
+      className={`inline-flex h-9 items-center gap-2 rounded-md border border-dashed border-amber-400 bg-amber-50 px-3 text-sm font-medium text-amber-900 hover:bg-amber-100 ${className}`}>
+      <span className="rounded bg-amber-200 px-1.5 text-[10px] font-semibold uppercase tracking-wide">Demo</span>{children}</button>
+  );
+}

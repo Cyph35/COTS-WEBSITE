@@ -201,6 +201,12 @@ export function simulateProcessing(id: string) {
   audit("Processing finished (demo)", id, `${done.cots} COTS`);
 }
 export const restoreDemo = async () => { resetDemo(); await initStore(); };
+// Adds the demo areas, presets and surveys that are missing; keeps accounts and anything an administrator saved.
+export function loadDemoData() {
+  const add = <T extends { id: string }>(key: string, now: T[], seed: T[]) => localStorage.setItem(key, JSON.stringify([...now, ...seed.filter((x) => !now.some((y) => y.id === x.id))]));
+  add(ZKEY, areas(), AREAS); add(PKEY, presets(), PRESETS); add(SKEY, surveys(), SURVEYS);
+  audit("Demo data loaded", "areas, presets, surveys");
+};
 
 export async function initStore() {
   if (!localStorage.getItem(SKEY)) localStorage.setItem(SKEY, JSON.stringify(SURVEYS));

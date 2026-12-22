@@ -1,4 +1,4 @@
-import { addSurvey, simulateProcessing, restoreDemo, presets, savePreset, areas, areaReports, saveArea, auditLog, editBox, generateAreaReport, generateReports, resetPassword, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
+import { addSurvey, simulateProcessing, restoreDemo, loadDemoData, presets, savePreset, areas, areaReports, saveArea, auditLog, editBox, generateAreaReport, generateReports, resetPassword, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
 import { SURVEYS } from "./data/seed";
 import { AIMS_2024 } from "./logic/levels";
 import { validateRegistration } from "./logic/register";
@@ -450,4 +450,14 @@ test("restoreDemo brings back the demo set after Start fresh", async () => {
   await restoreDemo();
   expect(surveys().length).toBe(SURVEYS.length);
   expect(needsFirstAdmin()).toBe(false);
+});
+test("loadDemoData adds missing demo rows and keeps saved ones", () => {
+  startFresh();
+  localStorage.setItem("cw_surveys", JSON.stringify([{ ...SURVEYS[0], id: "sv99" }]));
+  loadDemoData();
+  expect(surveys().length).toBe(SURVEYS.length + 1);
+  expect(areas().length).toBeGreaterThan(0);
+  expect(presets().length).toBeGreaterThan(0);
+  loadDemoData();
+  expect(surveys().length).toBe(SURVEYS.length + 1);
 });

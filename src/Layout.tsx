@@ -4,6 +4,8 @@ import { LogOut, Menu, Waves, X } from "lucide-react";
 import { useAuth } from "./auth";
 import { BRAND } from "./branding";
 import { NAV, ROLE_LABEL } from "./nav";
+import { restoreDemo } from "./store";
+import { DemoButton } from "./ui";
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -39,7 +41,13 @@ export default function Layout() {
         <header className="print:hidden flex items-center justify-between border-b border-line bg-white px-4 py-1.5 md:px-8">
           <button className="rounded-md px-2 md:hidden" aria-label="Open menu" onClick={() => setOpen(true)}><Menu /></button>
           <div className="hidden text-sm text-muted md:block">{user.org}</div>
-          <span className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Demo data</span>
+          <details className="relative">
+            <summary className="cursor-pointer list-none rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Demo data ▾</summary>
+            <div className="absolute right-0 z-[1000] mt-2 w-64 space-y-2 rounded-md border border-line bg-white p-3 text-sm shadow-lg">
+              <p className="text-muted">Everything shown is demo data, saved only in this browser.</p>
+              <DemoButton className="w-full" onClick={async () => { if (confirm("Put back the demo accounts and surveys? Changes made in this browser are lost, and you are signed out.")) { await restoreDemo(); location.assign(import.meta.env.BASE_URL); } }}>Restore demo data</DemoButton>
+            </div>
+          </details>
         </header>
         <main className="flex-1 px-4 py-6 md:px-8"><Outlet /></main>
       </div>

@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { CircleCheck, FileVideo, MapPinned, Upload, X } from "lucide-react";
 import { FILMED, type FilmedMethod, type GpxInfo, type PositionSource, type SourceKind, type Survey, type VideoInfo } from "../../data/seed";
 import { useAuth } from "../../auth";
-import { Field, inputCls } from "../../ui";
+import { DemoButton, Field, inputCls } from "../../ui";
 import { TierBadge } from "../../levelStyle";
 import { parseGpx } from "../../logic/gpx";
 import { expectedTier } from "../../logic/tier";
@@ -90,12 +90,21 @@ export default function UploadSurvey() {
     nav(`/surveys/${row.id}`);
   };
 
+  // Demo: a 33-minute towed survey with an 8.2 km track, so the result is tier A when a preset is active.
+  const fillDemo = () => {
+    setF({ ...f, areaId: f.areaId || openAreas[0]?.id || "", date: today, startTime: "09:00", filmedMethod: "tow", secchi: "8", visibility: "12", depthMin: "3", depthMax: "12", sections: "",
+      crew: f.crew || "J. Dela Cruz, M. Santos", presetId: f.presetId || active[0]?.id || "", positionSource: "gpx" });
+    setVideos([{ name: "GX010042.MP4", sizeMb: 3870, durationS: 1980, width: 3840, height: 2160 }]);
+    setGpx({ name: "tow-2026-demo.gpx", points: 1980, distanceM: 8200, start: `${today}T01:00:00Z`, end: `${today}T01:33:00Z` });
+    setGpxErr(""); setErrs({});
+  };
   const sectionM = preset ? 100 / preset.swathM : undefined;
   const card = "card p-5 space-y-4";
   return (
     <form onSubmit={save(true)} noValidate className="mx-auto max-w-6xl space-y-6">
       <div>
-        <h1 className="text-xl font-semibold">{volunteer ? "New report" : "Upload survey"}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-xl font-semibold">{volunteer ? "New report" : "Upload survey"}</h1>
+          <DemoButton onClick={fillDemo}>Fill demo form</DemoButton></div>
         <p className="mt-0.5 text-sm text-muted">Secchi depth, visibility, sections and crew are optional.</p>
         <ol className="mt-2 flex gap-2 text-sm" aria-label="Steps">
           {["Details and files", "Analyzing", "Result"].map((s, i) => (

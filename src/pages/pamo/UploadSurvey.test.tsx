@@ -72,3 +72,13 @@ test("a draft without a GPX track is not tier A, so it stores no preset, even wh
   expect(s.details!.presetId).toBeUndefined();
   expect(s.details!.preset).toBeUndefined();
 });
+
+test("Fill demo form gives a valid tier A upload", async () => {
+  mount();
+  fireEvent.click(screen.getByRole("button", { name: /fill demo form/i }));
+  fireEvent.click(screen.getByRole("button", { name: /upload and analyze/i }));
+  await screen.findByText("saved page");
+  const s = surveys().at(-1)!;
+  expect(s).toMatchObject({ tier: "A", status: "Uploaded", minutes: 33 });
+  expect(s.details).toMatchObject({ filmedMethod: "tow", startTime: "09:00", pathLengthM: 8200 });
+});

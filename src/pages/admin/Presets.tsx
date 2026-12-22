@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
 import type { HeightPreset } from "../../data/seed";
 import { localToday, validatePreset, type PresetErrors, type PresetForm } from "../../logic/presets";
-import { presets, savePreset } from "../../store";
-import { Field, inputCls } from "../../ui";
+import { presets, savePreset, loadDemoData } from "../../store";
+import { Field, inputCls, DemoButton } from "../../ui";
 
 const NUMS = ["heightM", "swathM", "swathRangeM", "laybackM"] as const;
 type Num = (typeof NUMS)[number];
@@ -39,6 +39,7 @@ export default function Presets() {
       <div><h1 className="text-xl font-semibold">Height presets</h1>
         <p className="mt-0.5 text-sm text-muted">Camera heights calibrated with a tape measure on the seabed. Changes apply to new uploads only; earlier surveys keep the values they were uploaded with.</p></div>
       <p role="status" className="text-sm text-emerald-700">{msg}</p>
+      {!list.length && !edit && <DemoButton onClick={() => { loadDemoData(); location.reload(); }}>Add demo presets</DemoButton>}
       {edit ? (
         <form onSubmit={submit} noValidate className="card grid gap-4 p-5 md:grid-cols-2" aria-labelledby="preset-form-h">
           <h2 id="preset-form-h" className="font-semibold md:col-span-2">{edit.id ? `Edit ${list.find((p) => p.id === edit.id)?.name}` : "New height preset"}</h2>

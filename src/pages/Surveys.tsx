@@ -2,8 +2,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import type { SurveyStatus } from "../data/seed";
 import { useAuth } from "../auth";
 import { TierBadge } from "../levelStyle";
-import { areas, surveys } from "../store";
-import { Field, inputCls } from "../ui";
+import { areas, surveys, loadDemoData } from "../store";
+import { Field, inputCls, DemoButton } from "../ui";
 
 export const STATUSES: SurveyStatus[] = ["Created", "Uploaded", "Processing", "Failed", "Pending Review", "Editing", "Approved", "Official", "Rejected"];
 const fmt = (d: string) => new Date(d).toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric" });
@@ -26,6 +26,7 @@ export default function Surveys({ mine = false }: { mine?: boolean }) {
     <div className="mx-auto max-w-7xl space-y-6">
       <div><h1 className="text-xl font-semibold">{mine ? "My reports" : "Surveys"}</h1>
         <p aria-live="polite" className="mt-0.5 text-sm text-muted">{rows.length} of {all.length} surveys</p></div>
+      {!mine && !all.length && <DemoButton onClick={() => { loadDemoData(); location.reload(); }}>Load demo surveys</DemoButton>}
 
       <div className="flex flex-wrap gap-4">
         <Field label="Status"><select className={`${inputCls} h-9 w-48`} value={status} onChange={(e) => set("status", e.target.value)}>

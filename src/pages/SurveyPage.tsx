@@ -5,7 +5,7 @@ import { FILMED } from "../data/seed";
 import { TierBadge } from "../levelStyle";
 import { areas, generateReports, isOwnSurvey, openDraft, reviewSurvey, simulateProcessing, surveys } from "../store";
 import { downloadCsv } from "./ReportPage";
-import { Field, inputCls } from "../ui";
+import { DemoButton, Field, inputCls } from "../ui";
 
 const btn = "h-9 rounded-md px-4 text-sm font-semibold";
 
@@ -100,7 +100,7 @@ function Processing({ id, onDone }: { id: string; onDone: () => void }) {
     <section className="card space-y-3 p-5" aria-labelledby="proc-h">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="proc-h" className="font-semibold">Processing</h2>
-        {step < 0 && <button className={`${btn} bg-brand text-white`} onClick={() => setStep(0)}>Run processing <span className="ml-1 rounded bg-white/20 px-1.5 text-xs">Demo</span></button>}
+        {step < 0 && <DemoButton onClick={() => setStep(0)}>Run processing</DemoButton>}
       </div>
       {step < 0 ? <p className="text-sm text-muted">The survey is queued. In the demo, Run processing stands in for the processing computer.</p>
         : <>

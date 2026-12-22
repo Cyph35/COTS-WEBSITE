@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { areas, getSettings, surveys } from "../../store";
+import { areas, getSettings, loadDemoData, surveys } from "../../store";
+import { DemoButton } from "../../ui";
 import { areaStats } from "../../logic/siteStats";
 import { LEVELS, LEVEL_COLOR, LevelBadge, TierBadge } from "../../levelStyle";
 import type { LevelKey } from "../../logic/levels";
@@ -27,6 +28,8 @@ export default function Overview() {
     <div className="mx-auto max-w-7xl space-y-6">
       <div><h1 className="text-xl font-semibold">Overview</h1>
         <p className="mt-0.5 text-sm text-muted">AIMS-referenced screening levels (threshold set: {set.name}) from Official (approved) tier A surveys only. Not corrected for detectability; outbreak decisions stay with SBPS analysts.</p></div>
+      {!SURVEYS.length && <div className="card flex flex-wrap items-center justify-between gap-3 p-5"><p className="text-sm text-muted">No surveys yet. Load the demo areas, presets and surveys to show the dashboard.</p>
+        <DemoButton onClick={() => { loadDemoData(); location.reload(); }}>Load demo data</DemoButton></div>}
 
       <section aria-label="Summary" className="card grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x">
         {kpis.map(([v, l]) => (<div key={l as string} className="px-5 py-4"><div className="num text-2xl font-semibold">{v}</div><div className="mt-0.5 text-sm text-muted">{l}</div></div>))}

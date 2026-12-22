@@ -2,8 +2,8 @@ import { useState, type FormEvent } from "react";
 import AreaPicker from "../../AreaPicker";
 import type { Area } from "../../data/seed";
 import { validateArea, type AreaErrors, type AreaForm } from "../../logic/areas";
-import { areas, saveArea } from "../../store";
-import { Field, inputCls } from "../../ui";
+import { areas, saveArea, loadDemoData } from "../../store";
+import { Field, inputCls, DemoButton } from "../../ui";
 
 const STATUS: Record<Area["status"], string> = { unpublished: "Unpublished", open: "Open", closed: "Closed" };
 const btn = "rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium hover:bg-slate-50";
@@ -37,6 +37,7 @@ export default function Areas() {
       <div><h1 className="text-xl font-semibold">Sites and areas</h1>
         <p className="mt-0.5 text-sm text-muted">Survey areas that SBPS opens for contributions. Contributors see only Open areas when they upload.</p></div>
       <p role="status" className="text-sm text-emerald-700">{msg}</p>
+      {!list.length && !edit && <DemoButton onClick={() => { loadDemoData(); location.reload(); }}>Add demo areas</DemoButton>}
       {edit ? (
         <form onSubmit={submit} noValidate className="card grid gap-4 p-5 md:grid-cols-2" aria-labelledby="area-form-h">
           <h2 id="area-form-h" className="font-semibold md:col-span-2">{edit.id ? `Edit ${list.find((a) => a.id === edit.id)?.name}` : "New survey area"}</h2>

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useAuth } from "../auth";
 import { validateRegistration, type FormErrors, type RegisterForm } from "../logic/register";
 import { createFirstAdmin, usernameTaken } from "../store";
-import { Field, inputCls } from "../ui";
+import { DemoButton, Field, inputCls } from "../ui";
 
 const EMPTY: RegisterForm = { name: "", email: "", org: "", location: "", username: "", password: "", confirm: "" };
 
@@ -38,6 +38,7 @@ export default function FirstAdmin() {
         <div className="sm:col-span-2"><Field label="Username" error={err.username}>{input("username", "text", "username")}</Field></div>
         <Field label="Password" error={err.password} hint="At least 8 characters.">{input("password", "password", "new-password")}</Field>
         <Field label="Confirm password" error={err.confirm}>{input("confirm", "password", "new-password")}</Field>
+        <DemoButton className="sm:col-span-2" onClick={() => setF({ name: "Admin (demo)", email: "admin@example.org", org: "SBPS-PAMO", location: "Alabel", username: "admin1", password: "admin-pass", confirm: "admin-pass" })}>Fill demo administrator</DemoButton>
         <button disabled={busy} className="h-10 rounded-md bg-brand text-sm font-semibold text-white disabled:opacity-60 sm:col-span-2">Create administrator</button>
       </form>
     </main>

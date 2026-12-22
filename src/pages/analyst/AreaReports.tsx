@@ -7,7 +7,7 @@ import { areaReportRows, type AreaReport } from "../../logic/areaReport";
 import { csvTable } from "../../logic/report";
 import { areaStats } from "../../logic/siteStats";
 import { areaReports, areas, generateAreaReport, getSettings, surveys, users } from "../../store";
-import { Field, inputCls } from "../../ui";
+import { Field, inputCls, DemoButton } from "../../ui";
 
 const btn = "h-9 rounded-md border border-slate-300 px-3 text-sm font-medium hover:bg-slate-50";
 const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -37,6 +37,14 @@ export default function AreaReports() {
     catch (x) { setError((x as Error).message); }
   };
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  // Picks the area with the most approved surveys, so the demo report has evidence to show.
+  const demo = () => {
+    const ok = surveys().filter((s) => s.status === "Approved" || s.status === "Official");
+    const best = areaList.map((a) => a.id).sort((a, b) => ok.filter((s) => s.areaId === b).length - ok.filter((s) => s.areaId === a).length)[0];
+    if (!best) { setError("No approved surveys to report on. Restore the demo data first."); return; }
+    const from = ok.filter((s) => s.areaId === best).map((s) => s.date).sort()[0];
+    try { nav(`/reports/${generateAreaReport(best, from, day(now)).id}`); } catch (e) { setError((e as Error).message); }
+  };
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div><h1 className="text-xl font-semibold">Reports</h1>
@@ -47,7 +55,8 @@ export default function AreaReports() {
         <Field label="From"><input type="date" className={`${inputCls} h-9`} value={f.from} onChange={set("from")} /></Field>
         <Field label="To"><input type="date" className={`${inputCls} h-9`} value={f.to} onChange={set("to")} /></Field>
         {error && <p role="alert" className="text-sm text-red-700 sm:col-span-3">{error}</p>}
-        <div className="sm:col-span-3"><button className="h-9 rounded-md bg-brand px-4 text-sm font-semibold text-white">Generate area report</button></div>
+        <div className="flex flex-wrap gap-3 sm:col-span-3"><button className="h-9 rounded-md bg-brand px-4 text-sm font-semibold text-white">Generate area report</button>
+          <DemoButton onClick={demo}>Generate demo area report</DemoButton></div>
       </form>}
       <section aria-labelledby="past-h" className="space-y-2">
         <h2 id="past-h" className="font-semibold">Area reports</h2>
