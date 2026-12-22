@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Waves, LogIn, UserPlus, CircleCheck, Clock } from "lucide-react";
 import { useAuth } from "../auth";
 import { DEMO_LOGINS } from "../data/seed";
-import { startFresh } from "../store";
+import { restoreDemo, startFresh } from "../store";
 import { BRAND } from "../branding";
 import PhotoHero from "../PhotoHero";
 import { register, usernameTaken } from "../store";
@@ -110,8 +110,11 @@ export default function Login() {
                   ))}
                 </div>
                 <button type="button" className="mt-3 text-xs text-muted underline"
-                  onClick={() => { if (confirm("Remove all demo accounts and surveys from this browser and start with an empty system?")) { startFresh(); location.assign("/"); } }}>
+                  onClick={() => { if (confirm("Remove all demo accounts and surveys from this browser and start with an empty system?")) { startFresh(); location.assign(import.meta.env.BASE_URL); } }}>
                   Start fresh (no demo data)</button>
+                <button type="button" className="ml-4 mt-3 text-xs text-muted underline"
+                  onClick={async () => { if (confirm("Put back the demo accounts and surveys? Changes made in this browser are lost.")) { await restoreDemo(); location.assign(import.meta.env.BASE_URL); } }}>
+                  Restore demo data</button>
               </div>
             )}
           </>)}

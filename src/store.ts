@@ -180,6 +180,28 @@ export function finishDraft(id: string) {
   audit("Draft finished", id, `${s.cots} COTS`);
 }
 
+// shortcut: demo stand-in for the processing worker (backend plan A4); counts are made up but repeatable per survey id.
+// Upgrade: the worker sets these from the real detector and tracker, and this function goes.
+export function simulateProcessing(id: string) {
+  if (!localStorage.getItem("cw_user")) throw new Error("Sign in first.");
+  const s = surveys().find((x) => x.id === id);
+  if (!s) throw new Error("Survey not found.");
+  if (s.status !== "Uploaded" && s.status !== "Processing") throw new Error(`This survey is not waiting for processing (status: ${s.status}).`);
+  let seed = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) >>> 0; return (seed >>> 16) % n; };
+  const d = s.details;
+  let done: Survey;
+  if (s.tier === "A") {
+    const swath = d?.preset?.swathM ?? 2;
+    const n = d?.plannedSections ?? Math.max(1, Math.floor(((d?.pathLengthM ?? 16000 / swath) * swath) / 2000));
+    const segments = Array.from({ length: n }, () => rnd(4));
+    done = { ...s, segments, areaM2: n * 2000, cots: segments.reduce((a, b) => a + b, 0) };
+  } else done = { ...s, cots: 1 + rnd(15), ...(s.tier === "B" ? { pathM: d?.pathLengthM ?? 1000 + rnd(10) * 100 } : {}) };
+  putSurvey({ ...done, status: "Pending Review" });
+  audit("Processing finished (demo)", id, `${done.cots} COTS`);
+}
+export const restoreDemo = async () => { resetDemo(); await initStore(); };
+
 export async function initStore() {
   if (!localStorage.getItem(SKEY)) localStorage.setItem(SKEY, JSON.stringify(SURVEYS));
   // Demo rows saved by an older version have no uploader, which "My reports" needs.

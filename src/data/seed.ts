@@ -67,15 +67,15 @@ export interface Survey {
 }
 export const SURVEYS: Survey[] = [
   // Tier A demo surveys give one site per level: a1 Severe, a2 Established, a3 Potential, a4 No Outbreak, a5 No COTS, a6 Density Only.
-  { id: "sv01", areaId: "a1", date: "2026-11-21", tier: "A", status: "Official", cots: 14, areaM2: 16600, segments: [3, 1, 0, 2, 4, 1, 0, 2], minutes: 38, source: "sbps", reporter: "Analyst (demo)" },
-  { id: "sv02", areaId: "a1", date: "2026-10-18", tier: "A", status: "Official", cots: 5, areaM2: 12000, segments: [1, 0, 2, 1, 0, 1], minutes: 35, source: "sbps", reporter: "Analyst (demo)" },
-  { id: "sv03", areaId: "a2", date: "2026-11-18", tier: "A", status: "Official", cots: 6, areaM2: 24000, segments: [0, 1, 0, 0, 1, 2, 0, 0, 1, 0, 0, 1], minutes: 30, source: "sbps", reporter: "Analyst (demo)" },
+  { id: "sv01", areaId: "a1", date: "2026-11-21", tier: "A", status: "Official", cots: 14, areaM2: 16600, segments: [3, 1, 0, 2, 4, 1, 0, 2], minutes: 38, source: "sbps", reporter: "Analyst (demo)", report: { by: "analyst1", at: "2026-11-21T16:00:00.000Z" } },
+  { id: "sv02", areaId: "a1", date: "2026-10-18", tier: "A", status: "Official", cots: 5, areaM2: 12000, segments: [1, 0, 2, 1, 0, 1], minutes: 35, source: "sbps", reporter: "Analyst (demo)", report: { by: "analyst1", at: "2026-10-18T16:00:00.000Z" } },
+  { id: "sv03", areaId: "a2", date: "2026-11-18", tier: "A", status: "Official", cots: 6, areaM2: 24000, segments: [0, 1, 0, 0, 1, 2, 0, 0, 1, 0, 0, 1], minutes: 30, source: "sbps", reporter: "Analyst (demo)", report: { by: "analyst1", at: "2026-11-18T16:00:00.000Z" } },
   { id: "sv04", areaId: "a2", date: "2026-12-03", tier: "B", status: "Approved", cots: 19, pathM: 1650, minutes: 24, source: "volunteer", reporter: "Volunteer Diver (demo)", uploadedBy: "volunteer1" },
-  { id: "sv05", areaId: "a3", date: "2026-11-09", tier: "A", status: "Official", cots: 2, areaM2: 20000, segments: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0], minutes: 27, source: "sbps", reporter: "Analyst (demo)" },
+  { id: "sv05", areaId: "a3", date: "2026-11-09", tier: "A", status: "Official", cots: 2, areaM2: 20000, segments: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0], minutes: 27, source: "sbps", reporter: "Analyst (demo)", report: { by: "analyst1", at: "2026-11-09T16:00:00.000Z" } },
   { id: "sv06", areaId: "a3", date: "2026-12-05", tier: "C", status: "Approved", cots: 11, minutes: 14, source: "public", reporter: "Community report (demo)" },
-  { id: "sv07", areaId: "a4", date: "2026-11-27", tier: "A", status: "Official", cots: 1, areaM2: 24900, segments: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], minutes: 41, source: "sbps", reporter: "Analyst (demo)" },
+  { id: "sv07", areaId: "a4", date: "2026-11-27", tier: "A", status: "Official", cots: 1, areaM2: 24900, segments: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], minutes: 41, source: "sbps", reporter: "Analyst (demo)", report: { by: "analyst1", at: "2026-11-27T16:00:00.000Z" } },
   { id: "sv08", areaId: "a4", date: "2026-12-08", tier: "A", status: "Pending Review", cots: 9, areaM2: 26000, segments: [1, 0, 2, 0, 1, 0, 3, 0, 1, 0, 0, 1, 0], minutes: 40, source: "sbps", reporter: "PAMO Officer (demo)", uploadedBy: "pamo1" },
-  { id: "sv09", areaId: "a5", date: "2026-10-30", tier: "A", status: "Official", cots: 0, areaM2: 22000, segments: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], minutes: 22, source: "sbps", reporter: "Analyst (demo)" },
+  { id: "sv09", areaId: "a5", date: "2026-10-30", tier: "A", status: "Official", cots: 0, areaM2: 22000, segments: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], minutes: 22, source: "sbps", reporter: "Analyst (demo)", report: { by: "analyst1", at: "2026-10-30T16:00:00.000Z" } },
   { id: "sv10", areaId: "a5", date: "2026-12-07", tier: "B", status: "Pending Review", cots: 2, pathM: 1050, minutes: 17, source: "volunteer", reporter: "Volunteer Diver (demo)", uploadedBy: "volunteer1" },
-  { id: "sv11", areaId: "a6", date: "2026-11-02", tier: "A", status: "Official", cots: 2, areaM2: 6500, segments: [1, 0, 1], minutes: 12, source: "sbps", reporter: "Analyst (demo)" },
+  { id: "sv11", areaId: "a6", date: "2026-11-02", tier: "A", status: "Official", cots: 2, areaM2: 6500, segments: [1, 0, 1], minutes: 12, source: "sbps", reporter: "Analyst (demo)", report: { by: "analyst1", at: "2026-11-02T16:00:00.000Z" } },
 ];

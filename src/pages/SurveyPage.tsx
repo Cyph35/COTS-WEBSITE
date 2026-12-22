@@ -1,9 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth";
 import { FILMED } from "../data/seed";
 import { TierBadge } from "../levelStyle";
-import { areas, generateReports, isOwnSurvey, openDraft, reviewSurvey, surveys } from "../store";
+import { areas, generateReports, isOwnSurvey, openDraft, reviewSurvey, simulateProcessing, surveys } from "../store";
 import { downloadCsv } from "./ReportPage";
 import { Field, inputCls } from "../ui";
 
@@ -26,6 +26,9 @@ function Survey({ id }: { id?: string }) {
   const d = s.details;
   const rows: [string, string][] = [
     ["Area", areas().find((a) => a.id === s.areaId)?.name ?? "–"], ["Date", s.date], ["Status", s.status], ["Recorded by", s.reporter],
+    ...(["Created", "Uploaded", "Processing"].includes(s.status) ? [] : [["COTS counted", String(s.cots)],
+      ...(s.areaM2 ? [["Surveyed area", `${s.areaM2.toLocaleString()} m²`]] : []), ...(s.segments ? [["Tow sections", String(s.segments.length)]] : []),
+      ...(s.pathM ? [["Path surveyed", `${s.pathM.toLocaleString()} m`]] : [])] as [string, string][]),
     ...(d ? [["Start time", d.startTime ?? "Not given"], ["How filmed", d.filmedMethod ? FILMED[d.filmedMethod] : "Not given"], ["Videos", `${d.videos.length} file${d.videos.length === 1 ? "" : "s"}`], ["Secchi / visibility", [d.secchiM, d.visibilityM].map((v) => (v === undefined ? "not given" : `${v} m`)).join(" / ")], ["Reef depth", `${d.depthMin} to ${d.depthMax} m`],
       ["Planned sections", String(d.plannedSections ?? "Not given")], ["Crew", d.crew.join(", ") || "Not given"], ["Path length", d.pathLengthM ? `${d.pathLengthM.toLocaleString()} m` : "Not known"]] as [string, string][] : []),
     ...(s.review ? [["Reviewed by", `${s.review.by}, ${new Date(s.review.at).toLocaleString()}`], ["Remarks", s.review.remarks || "None"]] as [string, string][] : []),
@@ -49,14 +52,15 @@ function Survey({ id }: { id?: string }) {
       requestAnimationFrame(() => head.current?.focus()); // the panel unmounts, so keep keyboard focus on the page
     } catch (e) { setError((e as Error).message); }
   };
-  const note = s.status === "Created" ? "Saved as a draft. Upload the video to start processing."
-    : s.status === "Uploaded" || s.status === "Processing" ? "The survey is queued. The processing screen is the next one to be built." : "";
+  const note = s.status === "Created" ? "Saved as a draft. Upload the video to start processing." : "";
+  const queued = s.status === "Uploaded" || s.status === "Processing";
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="flex flex-wrap items-center gap-3"><h1 ref={head} tabIndex={-1} className="text-xl font-semibold">Survey {s.id}</h1><TierBadge tier={s.tier} /></div>
       <p role="status" className="text-sm font-medium text-emerald-700">{done}</p>
       <div className="card divide-y divide-line">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 px-5 py-3 text-sm"><span className="text-muted">{k}</span><span className="text-right font-medium">{v}</span></div>)}</div>
       {note && <p className="text-sm text-muted">{note}</p>}
+      {queued && <Processing id={s.id} onDone={() => { setS(surveys().find((x) => x.id === s.id)); setDone(`Processing finished. Survey ${s.id} is waiting for review.`); }} />}
       {s.report ? <div className="flex flex-wrap gap-2"><Link className="h-9 rounded-md border border-brand px-4 py-2 text-sm font-semibold text-brand hover:bg-teal-50" to={`/surveys/${s.id}/report`}>View report (PDF)</Link>
           <button className="h-9 rounded-md border border-slate-300 px-4 text-sm font-medium hover:bg-slate-50" onClick={() => downloadCsv(s, me?.role)}>Download CSV</button></div>
         : me?.role === "analyst" && s.status === "Approved" && <div className="flex flex-wrap items-center gap-3"><button className="h-9 rounded-md bg-brand px-4 text-sm font-semibold text-white" onClick={report}>Generate reports</button>
@@ -78,5 +82,33 @@ function Survey({ id }: { id?: string }) {
             </div>
           </section>)}
     </div>
+  );
+}
+
+const STAGES = ["Reading video and GPX", "Detecting starfish in frames", "Tracking and counting", "Splitting into tow sections"];
+// Demo only: walks through the worker's stages, then saves a made-up count (simulateProcessing).
+function Processing({ id, onDone }: { id: string; onDone: () => void }) {
+  const [step, setStep] = useState(-1);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (step < 0) return;
+    if (step < STAGES.length) { const t = setTimeout(() => setStep(step + 1), 700); return () => clearTimeout(t); }
+    try { simulateProcessing(id); onDone(); } catch (e) { setError((e as Error).message); }
+  }, [step, id, onDone]);
+  const pct = Math.round((Math.max(step, 0) / STAGES.length) * 100);
+  return (
+    <section className="card space-y-3 p-5" aria-labelledby="proc-h">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="proc-h" className="font-semibold">Processing</h2>
+        {step < 0 && <button className={`${btn} bg-brand text-white`} onClick={() => setStep(0)}>Run processing <span className="ml-1 rounded bg-white/20 px-1.5 text-xs">Demo</span></button>}
+      </div>
+      {step < 0 ? <p className="text-sm text-muted">The survey is queued. In the demo, Run processing stands in for the processing computer.</p>
+        : <>
+          <div className="h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Processing progress">
+            <div className="h-full bg-brand transition-all duration-500" style={{ width: `${pct}%` }} /></div>
+          <ol className="space-y-1 text-sm">{STAGES.map((label, i) => <li key={label} className={i < step ? "text-emerald-700" : i === step ? "font-medium" : "text-muted"}>{i < step ? "✓ " : i === step ? "… " : ""}{label}</li>)}</ol>
+        </>}
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+    </section>
   );
 }

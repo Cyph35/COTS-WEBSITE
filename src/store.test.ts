@@ -1,4 +1,4 @@
-import { addSurvey, presets, savePreset, areas, areaReports, saveArea, auditLog, editBox, generateAreaReport, generateReports, resetPassword, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
+import { addSurvey, simulateProcessing, restoreDemo, presets, savePreset, areas, areaReports, saveArea, auditLog, editBox, generateAreaReport, generateReports, resetPassword, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
 import { SURVEYS } from "./data/seed";
 import { AIMS_2024 } from "./logic/levels";
 import { validateRegistration } from "./logic/register";
@@ -431,4 +431,23 @@ describe("height presets (UC-17)", () => {
     startFresh();
     expect(presets()).toEqual([]);
   });
+});
+
+test("simulated processing moves an uploaded survey to Pending Review with a repeatable count", async () => {
+  localStorage.setItem("cw_user", "pamo1");
+  const s = addSurvey({ ...SURVEYS[0], status: "Uploaded", cots: 0, segments: undefined, areaM2: undefined, report: undefined });
+  simulateProcessing(s.id);
+  const a = surveys().find((x) => x.id === s.id)!;
+  expect(a.status).toBe("Pending Review");
+  expect(a.cots).toBe(a.segments!.reduce((x, y) => x + y, 0));
+  expect(a.areaM2).toBe(a.segments!.length * 2000);
+  expect(() => simulateProcessing(s.id)).toThrow(/not waiting/);
+  expect(auditLog()[0].action).toBe("Processing finished (demo)");
+});
+test("restoreDemo brings back the demo set after Start fresh", async () => {
+  startFresh();
+  expect(surveys()).toEqual([]);
+  await restoreDemo();
+  expect(surveys().length).toBe(SURVEYS.length);
+  expect(needsFirstAdmin()).toBe(false);
 });

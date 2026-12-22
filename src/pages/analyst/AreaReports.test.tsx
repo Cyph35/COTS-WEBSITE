@@ -41,7 +41,7 @@ test.each(["pamo1", "admin1"])("%s sees every report but cannot generate or expo
   mount();
   expect(screen.queryByRole("button", { name: "Generate area report" })).toBeNull();
   expect(screen.getByRole("link", { name: /^sv08, Site D \(demo\)/ }).getAttribute("href")).toBe("/surveys/sv08/report");
-  fireEvent.click(screen.getByRole("link", { name: /Site B \(demo\)/ }));
+  fireEvent.click(screen.getByRole("link", { name: /^Site B \(demo\)/ }));
   expect(screen.getByRole("heading", { name: "Area report: Site B (demo)" })).toBeTruthy();
   expect(screen.getByText(`Prepared by Analyst (demo) (${r.by}), SBPS analyst`, { exact: false })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Download CSV" })).toBeNull();
@@ -49,6 +49,7 @@ test.each(["pamo1", "admin1"])("%s sees every report but cannot generate or expo
 });
 
 test("with no survey reports the page says so", () => {
+  localStorage.setItem("cw_surveys", JSON.stringify(JSON.parse(localStorage.getItem("cw_surveys")!).map(({ report: _, ...s }: { report?: unknown }) => s)));
   mount();
   expect(screen.getByText(/No survey reports yet/)).toBeTruthy();
 });
