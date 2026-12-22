@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { addBasemap } from "./LevelMap";
+import { addFocus } from "./focusMap";
 import { parsePoints } from "./logic/areas";
 
 type Pt = [number, number];
@@ -21,7 +22,8 @@ export default function AreaPicker({ points, onChange, center }: { points: Pt[];
   useEffect(() => {
     let dead = false;
     const m = L.map(el.current!, { zoomControl: true, attributionControl: false, minZoom: 6, maxBounds: [[3.5, 115], [22, 128]] });
-    addBasemap(m, () => dead);
+    // Boundary and place names help the administrator draw inside the seascape; the view stays on the area.
+    void addFocus(m, () => dead, addBasemap(m, () => dead), { fit: false });
     m.setView(pts.current[0] ?? center, 12);
     layer.current = L.layerGroup().addTo(m);
     m.on("click", (e: L.LeafletMouseEvent) => {

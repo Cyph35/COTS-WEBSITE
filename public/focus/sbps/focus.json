@@ -1,0 +1,24 @@
+{
+  "name": "Sarangani Bay Protected Seascape",
+  "centre": [5.85, 124.9],
+  "zoom": 9,
+  "bounds": [[5.45, 124.3], [6.2, 125.42]],
+  "boundary": {
+    "file": "boundary.geojson",
+    "label": "Seascape boundary",
+    "note": "Seaward line traced from Proclamation No. 756 (1996), corners 1 to 15 from Tinaca Point; the inner edge is the coast. Indicative only, not for legal use."
+  },
+  "municipalities": { "file": "municipalities.json", "label": "Bordering municipalities" },
+  "places": [
+    { "name": "General Santos City", "lat": 6.12, "lng": 125.17, "kind": "city" },
+    { "name": "Alabel", "lat": 6.1023, "lng": 125.2868, "kind": "town" },
+    { "name": "Malapatan", "lat": 5.9705, "lng": 125.2885, "kind": "town" },
+    { "name": "Glan", "lat": 5.8231, "lng": 125.2042, "kind": "town" },
+    { "name": "Maasim", "lat": 5.9333, "lng": 124.9667, "kind": "town" },
+    { "name": "Kiamba", "lat": 5.9912, "lng": 124.6257, "kind": "town" },
+    { "name": "Maitum", "lat": 6.03, "lng": 124.48, "kind": "town" },
+    { "name": "Sarangani Bay", "lat": 5.88, "lng": 125.1, "kind": "water" },
+    { "name": "Celebes Sea", "lat": 5.55, "lng": 124.75, "kind": "water" }
+  ],
+  "attribution": ["Seascape boundary traced from Proclamation No. 756 (1996)", "Town positions © Wikipedia, OpenStreetMap contributors"]
+}

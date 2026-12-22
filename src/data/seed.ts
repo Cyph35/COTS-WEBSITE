@@ -25,14 +25,14 @@ export const SEED_USERS: Seed[] = [
 ];
 export interface Area { id: string; name: string; municipality: string; lat: number; lng: number; depthMin: number; depthMax: number; status: "open" | "closed" | "unpublished"; note: string;
   polygon?: [number, number][]; announcement?: string; opens?: string; closes?: string }
-// Demo positions sit just off each municipality's coast; they are not real survey sites.
+// Demo positions sit in the water 1 to 2 km off each municipality's coast, inside the seascape; they are not real survey sites.
 export const AREAS: Area[] = [
-  { id: "a1", name: "Site A (demo)", municipality: "Maasim", lat: 5.9, lng: 125.1, depthMin: 3, depthMax: 12, status: "open", note: "Fringing reef, sandy slope" },
-  { id: "a2", name: "Site B (demo)", municipality: "Maitum", lat: 5.98, lng: 124.55, depthMin: 4, depthMax: 15, status: "open", note: "Patch reefs" },
-  { id: "a3", name: "Site C (demo)", municipality: "Kiamba", lat: 5.9, lng: 124.74, depthMin: 2, depthMax: 9, status: "open", note: "Reef flat" },
-  { id: "a4", name: "Site D (demo)", municipality: "Glan", lat: 5.8, lng: 125.15, depthMin: 5, depthMax: 18, status: "open", note: "Wall and slope" },
-  { id: "a5", name: "Site E (demo)", municipality: "Alabel", lat: 6.02, lng: 125.22, depthMin: 3, depthMax: 10, status: "open", note: "Seagrass edge" },
-  { id: "a6", name: "Site F (demo)", municipality: "Malapatan", lat: 5.9, lng: 125.2, depthMin: 3, depthMax: 8, status: "closed", note: "Small patch, closed" },
+  { id: "a1", name: "Site A (demo)", municipality: "Maasim", lat: 5.86, lng: 124.98, depthMin: 3, depthMax: 12, status: "open", note: "Fringing reef, sandy slope", polygon: [[5.864, 124.974], [5.864, 124.986], [5.856, 124.986], [5.856, 124.974]] },
+  { id: "a2", name: "Site B (demo)", municipality: "Maitum", lat: 6.03, lng: 124.49, depthMin: 4, depthMax: 15, status: "open", note: "Patch reefs", polygon: [[6.034, 124.484], [6.034, 124.496], [6.026, 124.496], [6.026, 124.484]] },
+  { id: "a3", name: "Site C (demo)", municipality: "Kiamba", lat: 5.97, lng: 124.62, depthMin: 2, depthMax: 9, status: "open", note: "Reef flat", polygon: [[5.974, 124.614], [5.974, 124.626], [5.966, 124.626], [5.966, 124.614]] },
+  { id: "a4", name: "Site D (demo)", municipality: "Glan", lat: 5.84, lng: 125.17, depthMin: 5, depthMax: 18, status: "open", note: "Wall and slope", polygon: [[5.844, 125.164], [5.844, 125.176], [5.836, 125.176], [5.836, 125.164]] },
+  { id: "a5", name: "Site E (demo)", municipality: "Alabel", lat: 6.08, lng: 125.24, depthMin: 3, depthMax: 10, status: "open", note: "Seagrass edge", polygon: [[6.084, 125.234], [6.084, 125.246], [6.076, 125.246], [6.076, 125.234]] },
+  { id: "a6", name: "Site F (demo)", municipality: "Malapatan", lat: 5.95, lng: 125.26, depthMin: 3, depthMax: 8, status: "closed", note: "Small patch, closed", polygon: [[5.954, 125.254], [5.954, 125.266], [5.946, 125.266], [5.946, 125.254]] },
 ];
 export type Tier = "A" | "B" | "C";
 export type SurveyStatus = "Created" | "Uploaded" | "Processing" | "Failed" | "Pending Review" | "Editing" | "Approved" | "Official" | "Rejected";
