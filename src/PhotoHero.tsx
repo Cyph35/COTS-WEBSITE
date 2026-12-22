@@ -13,7 +13,7 @@ export default function PhotoHero() {
   return (
     <>
       {credits.map((p, k) => (
-        <img key={p.file} src={`/photos/${p.file}`} alt={k === i ? "Crown-of-thorns starfish on a reef" : ""} aria-hidden={k !== i}
+        <img key={p.file} src={`${import.meta.env.BASE_URL}photos/${p.file}`} alt={k === i ? "Crown-of-thorns starfish on a reef" : ""} aria-hidden={k !== i}
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${k === i ? "opacity-100" : "opacity-0"}`} />
       ))}
       <div className="absolute inset-0 bg-gradient-to-b from-brand-dark/90 via-brand-dark/40 to-brand-dark/85" />

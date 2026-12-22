@@ -55,7 +55,7 @@ function OwnIfVolunteer({ children }: { children: React.ReactNode }) {
 }
 export default function App() {
   return (
-    <AuthProvider><BrowserRouter><FirstRun><Routes>
+    <AuthProvider><BrowserRouter basename={import.meta.env.BASE_URL}><FirstRun><Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<Private><Layout /></Private>}>
         <Route path="/" element={<Home />} />

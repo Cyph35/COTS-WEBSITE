@@ -60,7 +60,7 @@ function Draft({ id }: { id?: string }) {
           <button className={btn} disabled={i === frames.length - 1} onClick={() => go(i + 1)} aria-label="Next frame">Next</button>
         </div>
         <div ref={pic} tabIndex={-1} className="relative aspect-[4/3] cursor-crosshair overflow-hidden rounded-md bg-slate-900" onClick={pick}>
-          <img src={`/photos/${f.photo}`} alt={`Frame ${i + 1} of ${frames.length}, ${clock(f.t)}`} className="h-full w-full object-cover" draggable={false} />
+          <img src={`${import.meta.env.BASE_URL}photos/${f.photo}`} alt={`Frame ${i + 1} of ${frames.length}, ${clock(f.t)}`} className="h-full w-full object-cover" draggable={false} />
           {f.boxes.map((b, k) => (
             <button key={`${b.x},${b.y},${b.w},${b.h},${b.by ?? ""}`} type="button" aria-label={`Remove box ${k + 1} (${b.by ? `drawn by ${b.by}` : "model"})`}
               className={`absolute min-h-6 min-w-6 border-2 shadow-[0_0_0_1px_rgba(0,0,0,.7)] ${b.by ? "border-dashed border-cyan-300" : "border-yellow-300"} hover:bg-red-500/30 focus-visible:bg-red-500/30 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white focus-visible:ring-2 focus-visible:ring-black`}
