@@ -1,7 +1,7 @@
 import { AREAS, PRESETS, SEED_USERS, SURVEYS, type AccountStatus, type Area, type HeightPreset, type Role, type Survey, type User } from "./data/seed";
 import { centroid, validateArea, type AreaForm } from "./logic/areas";
 import { localToday, validatePreset, type PresetForm } from "./logic/presets";
-import { validateRegistration, type RegisterForm } from "./logic/register";
+import { validateAccount, validateIdentity, validateRegistration, type AccountForm, type RegisterForm } from "./logic/register";
 import { expectedTier } from "./logic/tier";
 import { DEFAULT_SET, limitsOf, loadSet, SETS, UNITS, validateSet, type ThresholdSet } from "./logic/levels";
 import { demoFrames, recount, validBox, type Box } from "./logic/draft";
@@ -264,8 +264,8 @@ export async function register(f: RegisterForm): Promise<User> {
   const list = users();
   if (Object.keys(validateRegistration(f, () => false)).length) throw new Error("invalid registration");
   if (usernameTaken(f.username)) throw new Error("username taken");
-  const u: User = { id: `u${list.length + 1}`, username: f.username.trim(), passHash: await sha256(f.password), name: f.name.trim(), email: f.email.trim(),
-    role: "volunteer" as Role, org: f.org.trim(), location: f.location.trim(), status: "pending", trained: false, createdAt: new Date().toISOString().slice(0, 10) };
+  const u: User = { id: `u${list.length + 1}`, username: f.username.trim(), passHash: await sha256(f.password), name: f.name.trim(),
+    role: "volunteer", location: f.location.trim().slice(0, 200), status: "pending", trained: false, createdAt: new Date().toISOString().slice(0, 10) };
   save([...list, u]);
   audit("Registration submitted", u.username, undefined, u.username);
   return u;
@@ -274,14 +274,39 @@ export async function register(f: RegisterForm): Promise<User> {
 // shortcut: demo-only enforcement (browser storage can be edited); the real backend must repeat these checks with the caller's role.
 const NEXT: Record<AccountStatus, AccountStatus[]> = { pending: ["approved", "rejected"], approved: ["deactivated"], deactivated: ["approved"], rejected: [] };
 // Accounts are never deleted, only deactivated. The last active admin cannot be switched off, or nobody could manage accounts.
-export function setStatus(id: string, status: AccountStatus) {
-  if (!me("admin")) throw new Error("Only an active administrator can change an account.");
+// UC-19: rejecting a request needs a reason; the decision is stored with the administrator and the time.
+export function setStatus(id: string, status: AccountStatus, reason = "") {
+  const admin = me("admin");
+  if (!admin) throw new Error("Only an active administrator can change an account.");
   const list = users(), u = list.find((x) => x.id === id);
   if (!u) throw new Error("no such account");
   if (!NEXT[u.status].includes(status)) throw new Error(`${u.status} to ${status} not allowed`);
   if (status !== "approved" && isLastAdmin(u, list)) throw new Error("last active admin");
-  save(list.map((x) => (x.id === id ? { ...x, status } : x)));
-  audit(status === "approved" ? (u.status === "deactivated" ? "Account reactivated" : "Account approved") : status === "rejected" ? "Account rejected" : "Account deactivated", u.username);
+  if (status === "deactivated" && u.id === admin.id) throw new Error("You cannot deactivate your own account."); // UC-15 step 4
+  const why = status === "rejected" ? reason.trim().slice(0, 500) : "";
+  if (status === "rejected" && !why) throw new Error("Enter a reason for rejecting this request.");
+  const decision = u.status === "pending" ? { approvedBy: admin.username, approvedAt: new Date().toISOString(), ...(why ? { rejectReason: why } : {}) } : {};
+  save(list.map((x) => (x.id === id ? { ...x, status, ...decision } : x)));
+  audit(status === "approved" ? (u.status === "deactivated" ? "Account reactivated" : "Account approved") : status === "rejected" ? "Account rejected" : "Account deactivated", u.username, why || undefined);
+}
+// UC-15: the administrator edits the full name or role. Table 33 note: a PAMO staff member may be given the SBPS analyst role.
+export function updateAccount(id: string, f: { name: string; role: Role }): User {
+  const admin = me("admin");
+  if (!admin) throw new Error("Only an active administrator can edit an account.");
+  const list = users(), u = list.find((x) => x.id === id);
+  if (!u) throw new Error("Account not found.");
+  if (!ROLES.includes(f.role)) throw new Error("Unknown role.");
+  const e = validateIdentity({ name: f.name, username: u.username }, () => false);
+  if (e.name) throw new Error(e.name);
+  if (f.role !== "admin" && isLastAdmin(u, list)) throw new Error("last active admin");
+  if (f.role !== u.role && u.id === admin.id) throw new Error("You cannot change your own role.");
+  const name = f.name.trim();
+  if (name === u.name && f.role === u.role) return u;
+  // Table 30: PAMO personnel and SBPS analysts are trained; a volunteer keeps a mark only the administrator gave.
+  const next: User = { ...u, name, role: f.role, trained: f.role !== "volunteer" || (u.role === "volunteer" && u.trained) };
+  save(list.map((x) => (x.id === id ? next : x)));
+  audit("Account edited", u.username, [name !== u.name && `name ${u.name} to ${name}`, f.role !== u.role && `role ${u.role} to ${f.role}`].filter(Boolean).join("; "));
+  return next;
 }
 // UC-19: a trained volunteer's declared path length is accepted, so their reports can be more than tier C.
 export function setTrained(id: string, trained: boolean) {
@@ -309,35 +334,39 @@ export const resetSettings = () => { if (!me("analyst")) throw new Error("Only a
 export const startFresh = () => { resetDemo(); localStorage.setItem(ZKEY, "[]"); localStorage.setItem(PKEY, "[]"); localStorage.setItem(KEY, "[]"); localStorage.setItem(SKEY, "[]"); };
 export const needsFirstAdmin = () => !users().some((u) => u.role === "admin");
 // Only possible while no admin exists at all; afterwards admins are created from the Accounts page.
-export async function createFirstAdmin(f: RegisterForm): Promise<User> {
+export async function createFirstAdmin(f: AccountForm): Promise<User> {
   if (!needsFirstAdmin()) throw new Error("an administrator already exists");
-  if (Object.keys(validateRegistration(f, usernameTaken)).length) throw new Error("invalid form");
+  if (Object.keys(validateAccount(f, usernameTaken)).length) throw new Error("invalid form");
   const passHash = await sha256(f.password);
   if (!needsFirstAdmin()) throw new Error("an administrator already exists"); // re-check after the await
-  const u: User = { id: `u${users().length + 1}`, username: f.username.trim(), passHash, name: f.name.trim(), email: f.email.trim(),
-    role: "admin", org: f.org.trim(), location: f.location.trim(), status: "approved", trained: true, createdAt: new Date().toISOString().slice(0, 10) };
+  const u: User = { id: `u${users().length + 1}`, username: f.username.trim(), passHash, name: f.name.trim(),
+    role: "admin", status: "approved", trained: true, createdAt: new Date().toISOString().slice(0, 10) };
   save([...users(), u]);
   audit("First administrator created", u.username, undefined, u.username);
   return u;
 }
 
-// Staff (pamo, analyst, admin) are never self-registered: an admin creates them with a one-time random password.
-export type StaffForm = { name: string; email: string; org: string; location: string; username: string; role: Role };
-const STAFF_ROLES: Role[] = ["pamo", "analyst", "admin"];
+// UC-15: the administrator adds an account (username, full name, role; the role list includes Volunteer) with a one-time
+// random password. It is approved at once and must change the password at first sign-in (UC-03).
+export type StaffForm = { name: string; username: string; role: Role };
+const ROLES: Role[] = ["pamo", "analyst", "volunteer", "admin"];
 const ALNUM = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"; // no 0/O, 1/l/I: read aloud or copied by hand
 const tempPw = () => [...crypto.getRandomValues(new Uint32Array(12))].map((n) => ALNUM[n % ALNUM.length]).join("");
 export async function createStaff(f: StaffForm): Promise<{ user: User; tempPassword: string }> {
-  if (!me("admin")) throw new Error("Only an active administrator can add staff accounts.");
-  if (!STAFF_ROLES.includes(f.role)) throw new Error("role must be pamo, analyst or admin");
-  if (!/^[a-z0-9._-]{3,30}$/i.test(f.username.trim())) throw new Error("username: 3 to 30 letters, numbers, dot, dash or underscore");
+  if (!me("admin")) throw new Error("Only an active administrator can add accounts.");
+  if (!ROLES.includes(f.role)) throw new Error("role must be pamo, analyst, volunteer or admin");
+  const e = validateIdentity(f, () => false);
+  if (e.username) throw new Error(`username: ${e.username}`);
+  if (e.name) throw new Error(e.name);
   const tempPassword = tempPw(), passHash = await sha256(tempPassword);
   // Read and check after the await, so two quick submits cannot both save.
   if (usernameTaken(f.username)) throw new Error("username taken");
   const list = users();
-  const user: User = { id: `u${list.length + 1}`, username: f.username.trim(), passHash, name: f.name.trim(), email: f.email.trim(),
-    role: f.role, org: f.org.trim(), location: f.location.trim(), status: "approved", trained: true, createdAt: new Date().toISOString().slice(0, 10), mustChange: true };
+  // A volunteer is trained only when the administrator marks it (UC-19 3b).
+  const user: User = { id: `u${list.length + 1}`, username: f.username.trim(), passHash, name: f.name.trim(),
+    role: f.role, status: "approved", trained: f.role !== "volunteer", createdAt: new Date().toISOString().slice(0, 10), mustChange: true };
   save([...list, user]);
-  audit("Staff account created", user.username, `role ${user.role}; must change password`);
+  audit("Account created", user.username, `role ${user.role}; must change password`);
   return { user, tempPassword };
 }
 // Admin sets a new temporary password (shown once) and forces a change at next sign-in.

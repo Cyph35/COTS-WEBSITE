@@ -66,7 +66,7 @@ Before you start: on the sign-in page, click **Restore demo data**.
    - Rule to mention: an analyst never approves a survey they uploaded or edited in Draft; the page then asks for another analyst.
    - **Reports** → **Generate demo area report**. **Site levels** and **Settings** show the active threshold set (Dumas et al. 2020 by team decision, pending the SBPS-PAMO consultation). In **Settings**, choose **AIMS (2024)** to show the per-tow levels (No Outbreak to Severe Outbreak); reports keep the set they were made with.
 4. **Administration** (`admin1`)
-   - **Accounts**: approve `maria.santos`; **Add staff account** shows a one-time temporary password.
+   - **Accounts**: approve `maria.santos`; **Add account** (full name, username, role) shows a one-time temporary password.
    - **Sites and areas**: edit an area; the map shows the seascape boundary while you draw.
    - **Audit log**: every step above is listed with who did it and when.
 5. **Volunteer** (`volunteer1`)
