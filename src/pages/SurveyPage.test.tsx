@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../auth";
-import { auditLog, initStore, surveys } from "../store";
+import { addSurvey, auditLog, initStore, surveys } from "../store";
+import { SURVEYS } from "../data/seed";
 import SurveyPage from "./SurveyPage";
 
 beforeEach(async () => { localStorage.clear(); await initStore(); });
@@ -14,8 +15,9 @@ test("analyst approves a Pending Review survey from its page", () => {
   mount("analyst1");
   fireEvent.change(screen.getByLabelText(/^Remarks/), { target: { value: "Looks right." } });
   fireEvent.click(screen.getByRole("button", { name: "Approve survey" }));
-  expect(surveys().find((s) => s.id === "sv08")!.status).toBe("Approved");
-  expect(screen.getByRole("status").textContent).toMatch(/approved/i);
+  expect(surveys().find((s) => s.id === "sv08")!.status).toBe("Official");
+  expect(screen.getByRole("status").textContent).toBe("Survey sv08 approved and Official. Its report is ready.");
+  expect(screen.getByRole("link", { name: "View report (PDF)" }).getAttribute("href")).toBe("/surveys/sv08/report");
   expect(screen.queryByRole("button", { name: "Approve survey" })).toBeNull();
   expect(auditLog()[0].action).toBe("Survey approved");
 });
@@ -46,11 +48,53 @@ test("PAMO opens Draft from the survey page", () => {
   expect(surveys().find((s) => s.id === "sv08")!.status).toBe("Editing");
 });
 
-test("analyst generates reports for an Approved survey and lands on the report", () => {
-  URL.createObjectURL = vi.fn(() => "blob:x"); URL.revokeObjectURL = vi.fn();
-  localStorage.setItem("cw_user", "analyst1");
-  render(<AuthProvider><MemoryRouter initialEntries={["/surveys/sv04"]}><Routes><Route path="/surveys/:id" element={<SurveyPage />} /><Route path="/surveys/:id/report" element={<p>report page</p>} /></Routes></MemoryRouter></AuthProvider>);
-  fireEvent.click(screen.getByRole("button", { name: "Generate reports" }));
-  expect(surveys().find((s) => s.id === "sv04")!.report).toBeTruthy();
-  expect(screen.getByText("report page")).toBeTruthy();
+test("approving tier B makes the report in the same step; no separate Generate reports button", () => {
+  mount("analyst1", "sv10");
+  fireEvent.click(screen.getByRole("button", { name: "Approve survey" }));
+  expect(surveys().find((s) => s.id === "sv10")!).toMatchObject({ status: "Approved", report: { by: "analyst1" } });
+  expect(screen.getByRole("status").textContent).toMatch(/unverified \(tier B\)/);
+  expect(screen.getByRole("link", { name: "View report (PDF)" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Generate reports" })).toBeNull();
+});
+
+test("a rejected survey offers no report", () => {
+  mount("analyst1");
+  fireEvent.change(screen.getByLabelText(/^Remarks/), { target: { value: "Too dark." } });
+  fireEvent.click(screen.getByRole("button", { name: "Reject survey" }));
+  expect(screen.queryByRole("link", { name: "View report (PDF)" })).toBeNull();
+});
+
+test("Simulate failure shows the reason; PAMO reprocesses; a volunteer sees the reason without the button", () => {
+  localStorage.setItem("cw_user", "volunteer1");
+  const id = addSurvey({ ...SURVEYS[0], status: "Uploaded", cots: 0, segments: undefined, areaM2: undefined }).id;
+  mount("volunteer1", id);
+  fireEvent.click(screen.getByRole("button", { name: /Simulate failure/ }));
+  expect(screen.getByRole("heading", { name: "Processing failed" })).toBeTruthy();
+  expect(screen.getByText(/could not be decoded/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Reprocess" })).toBeNull();
+  cleanup();
+  mount("pamo1", id);
+  fireEvent.click(screen.getByRole("button", { name: "Reprocess" }));
+  expect(surveys().find((s) => s.id === id)!.status).toBe("Processing");
+  expect(screen.getByRole("button", { name: /Run processing/ })).toBeTruthy();
+  expect(auditLog()[0].action).toBe("Survey reprocessed");
+});
+
+test("tier C shows COTS per minute of footage once processed (FR-23)", () => {
+  mount("analyst1", "sv06");
+  expect(screen.getByText("COTS per minute of footage")).toBeTruthy();
+  expect(screen.getByText((11 / 14).toFixed(2))).toBeTruthy();
+  cleanup();
+  mount("analyst1", "sv08");
+  expect(screen.queryByText("COTS per minute of footage")).toBeNull();
+});
+
+test("an unreviewed tier A survey shows the provisional range it is given, labeled Unreviewed; not after approval", () => {
+  const show = (id: string) => { localStorage.setItem("cw_user", "pamo1"); render(<AuthProvider><MemoryRouter initialEntries={[`/surveys/${id}`]}><Routes><Route path="/surveys/:id" element={<SurveyPage provisional={() => "Potential to Established"} />} /></Routes></MemoryRouter></AuthProvider>); };
+  show("sv08");
+  expect(screen.getByRole("heading", { name: /Provisional level\s*Unreviewed/ })).toBeTruthy();
+  expect(screen.getByText("Potential to Established")).toBeTruthy();
+  cleanup();
+  show("sv01");
+  expect(screen.queryByText("Potential to Established")).toBeNull();
 });

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import App from "./App";
 import { SURVEYS } from "./data/seed";
-import { addSurvey, areas, auditLog, generateReports, initStore, reviewSurvey, setStatus, setTrained, surveys, users } from "./store";
+import { addSurvey, areas, auditLog, initStore, reviewSurvey, setStatus, setTrained, surveys, users } from "./store";
 
 vi.mock("./LevelMap", () => ({ default: () => null, addBasemap: () => {} }));
 const as = (u: string) => localStorage.setItem("cw_user", u);
@@ -120,7 +120,7 @@ test("the Accounts page has the trained button for active volunteers only", asyn
 test("a volunteer's report leaves out the site level and rank, which pool other people's surveys; staff still see them", async () => {
   const list = surveys();
   localStorage.setItem("cw_surveys", JSON.stringify(list.map((s) => (s.id === "sv08" ? { ...s, uploadedBy: "volunteer1" } : s))));
-  as("analyst1"); reviewSurvey("sv08", "Approved", ""); generateReports("sv08");
+  as("analyst1"); reviewSurvey("sv08", "Approved", "");
   as("volunteer1");
   const { unmount } = go("/surveys/sv08/report");
   expect(await screen.findByText("COTS counted")).toBeTruthy();

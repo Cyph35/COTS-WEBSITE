@@ -62,8 +62,9 @@ export interface Survey {
   // Usernames, for the rule that an analyst never reviews a survey they uploaded or edited in Draft.
   uploadedBy?: string; editedBy?: string[];
   frames?: Frame[]; // Draft frames, saved once Draft is opened
-  report?: { by: string; at: string; rows?: [string, string][] }; // PDF and CSV generated; tier A becomes Official
+  report?: { by: string; at: string; rows?: [string, string][] }; // PDF and CSV, generated at approval; tier A becomes Official
   review?: { by: string; at: string; decision: "Approved" | "Rejected"; remarks: string };
+  failure?: { reason: string; at: string }; // status Failed: the error message of the failed processing stage
   segments?: number[]; // tier A: COTS in each complete 2,000 m2 tow segment, shown for review; the level uses cots and areaM2
   pathM?: number; // tier B: path length only (no area, density or level)
 }
@@ -73,9 +74,9 @@ export const SURVEYS: Survey[] = [
   { id: "sv01", areaId: "a1", date: "2026-11-21", tier: "A", status: "Official", cots: 14, areaM2: 16600, segments: [3, 1, 0, 2, 4, 1, 0, 2], minutes: 38, source: "sbps", reporter: "Analyst (demo)", review: { by: "analyst1", at: "2026-11-21T06:00:00.000Z", decision: "Approved", remarks: "" }, report: { by: "analyst1", at: "2026-11-21T16:00:00.000Z" } },
   { id: "sv02", areaId: "a1", date: "2026-10-18", tier: "A", status: "Official", cots: 5, areaM2: 12000, segments: [1, 0, 2, 1, 0, 1], minutes: 35, source: "sbps", reporter: "Analyst (demo)", review: { by: "analyst1", at: "2026-10-18T06:00:00.000Z", decision: "Approved", remarks: "" }, report: { by: "analyst1", at: "2026-10-18T16:00:00.000Z" } },
   { id: "sv03", areaId: "a2", date: "2026-11-18", tier: "A", status: "Official", cots: 6, areaM2: 24000, segments: [0, 1, 0, 0, 1, 2, 0, 0, 1, 0, 0, 1], minutes: 30, source: "sbps", reporter: "Analyst (demo)", review: { by: "analyst1", at: "2026-11-18T06:00:00.000Z", decision: "Approved", remarks: "" }, report: { by: "analyst1", at: "2026-11-18T16:00:00.000Z" } },
-  { id: "sv04", areaId: "a2", date: "2026-12-03", tier: "B", status: "Approved", cots: 19, pathM: 1650, minutes: 24, source: "volunteer", reporter: "Volunteer Diver (demo)", uploadedBy: "volunteer1" },
+  { id: "sv04", areaId: "a2", date: "2026-12-03", tier: "B", status: "Approved", cots: 19, pathM: 1650, minutes: 24, source: "volunteer", reporter: "Volunteer Diver (demo)", uploadedBy: "volunteer1", review: { by: "analyst1", at: "2026-12-04T06:00:00.000Z", decision: "Approved", remarks: "" }, report: { by: "analyst1", at: "2026-12-04T06:00:00.000Z" } },
   { id: "sv05", areaId: "a3", date: "2026-11-09", tier: "A", status: "Official", cots: 2, areaM2: 20000, segments: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0], minutes: 27, source: "sbps", reporter: "Analyst (demo)", review: { by: "analyst1", at: "2026-11-09T06:00:00.000Z", decision: "Approved", remarks: "" }, report: { by: "analyst1", at: "2026-11-09T16:00:00.000Z" } },
-  { id: "sv06", areaId: "a3", date: "2026-12-05", tier: "C", status: "Approved", cots: 11, minutes: 14, source: "public", reporter: "Community report (demo)" },
+  { id: "sv06", areaId: "a3", date: "2026-12-05", tier: "C", status: "Approved", cots: 11, minutes: 14, source: "public", reporter: "Community report (demo)", review: { by: "analyst1", at: "2026-12-06T06:00:00.000Z", decision: "Approved", remarks: "" }, report: { by: "analyst1", at: "2026-12-06T06:00:00.000Z" } },
   { id: "sv07", areaId: "a4", date: "2026-11-27", tier: "A", status: "Official", cots: 1, areaM2: 24900, segments: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], minutes: 41, source: "sbps", reporter: "Analyst (demo)", review: { by: "analyst1", at: "2026-11-27T06:00:00.000Z", decision: "Approved", remarks: "" }, report: { by: "analyst1", at: "2026-11-27T16:00:00.000Z" } },
   { id: "sv08", areaId: "a4", date: "2026-12-08", tier: "A", status: "Pending Review", cots: 9, areaM2: 26000, segments: [1, 0, 2, 0, 1, 0, 3, 0, 1, 0, 0, 1, 0], minutes: 40, source: "sbps", reporter: "PAMO Officer (demo)", uploadedBy: "pamo1" },
   { id: "sv09", areaId: "a5", date: "2026-10-30", tier: "A", status: "Official", cots: 0, areaM2: 22000, segments: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], minutes: 22, source: "sbps", reporter: "Analyst (demo)", review: { by: "analyst1", at: "2026-10-30T06:00:00.000Z", decision: "Approved", remarks: "" }, report: { by: "analyst1", at: "2026-10-30T16:00:00.000Z" } },

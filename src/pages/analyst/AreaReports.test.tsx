@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../../auth";
-import { generateAreaReport, generateReports, initStore, reviewSurvey } from "../../store";
+import { generateAreaReport, initStore, reviewSurvey } from "../../store";
 import AreaReports, { AreaReportView } from "./AreaReports";
 
 vi.mock("../../LevelMap", () => ({ default: () => <div data-testid="map" /> }));
@@ -36,7 +36,6 @@ test("no approved survey in the period: message, nothing saved", () => {
 test.each(["pamo1", "admin1"])("%s sees every report but cannot generate or export an area report", (who) => {
   const r = generateAreaReport("a2", "2026-11-01", "2026-12-31");
   reviewSurvey("sv08", "Approved", "");
-  generateReports("sv08");
   localStorage.setItem("cw_user", who);
   mount();
   expect(screen.queryByRole("button", { name: "Generate area report" })).toBeNull();

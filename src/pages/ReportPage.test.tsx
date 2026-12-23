@@ -1,19 +1,18 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../auth";
-import { generateReports, initStore } from "../store";
+import { initStore, reviewSurvey } from "../store";
 import ReportPage from "./ReportPage";
 
 beforeEach(async () => { localStorage.clear(); await initStore(); localStorage.setItem("cw_user", "analyst1"); });
 const mount = (id: string) => render(<AuthProvider><MemoryRouter initialEntries={[`/surveys/${id}/report`]}><Routes><Route path="/surveys/:id/report" element={<ReportPage />} /></Routes></MemoryRouter></AuthProvider>);
 
 test("no report yet: says so", () => {
-  mount("sv04");
+  mount("sv10");
   expect(screen.getByText(/No report has been generated/)).toBeTruthy();
 });
 
 test("report page shows the fields and offers print and CSV", () => {
-  generateReports("sv04");
   const url = vi.fn(() => "blob:x"); URL.createObjectURL = url; URL.revokeObjectURL = vi.fn();
   const print = vi.spyOn(window, "print").mockImplementation(() => {});
   mount("sv04");
@@ -37,8 +36,7 @@ test("tier A report: density to 3 decimals, per hectare, level row and dates in 
 });
 
 test("a new tier A report stores the site range and shows it in Table 1 with the density interval", () => {
-  localStorage.setItem("cw_surveys", JSON.stringify(JSON.parse(localStorage.getItem("cw_surveys")!).map((s: { id: string }) => (s.id === "sv08" ? { ...s, status: "Approved", review: { by: "analyst2", at: "2026-12-09T00:00:00.000Z", decision: "Approved", remarks: "" } } : s))));
-  generateReports("sv08");
+  reviewSurvey("sv08", "Approved", ""); // D1: approval generates the report
   const saved = JSON.parse(localStorage.getItem("cw_surveys")!).find((s: { id: string }) => s.id === "sv08").report.rows as [string, string][];
   expect(saved).toContainEqual(["Site level", "Potential Outbreak to Established Outbreak"]); // a4: 10 COTS in 50,900 m², 0.19 to 0.72 per tow
   mount("sv08");
@@ -59,8 +57,7 @@ test("a report saved before the revised method, with one level and the old per-s
 });
 
 test("tier C report shows COTS per minute of footage and no level", () => {
-  generateReports("sv06");
-  mount("sv06");
+  mount("sv06"); // seeded as approved with its report
   expect(screen.getByRole("rowheader", { name: "COTS per minute of footage" }).nextElementSibling!.textContent).toBe("0.79");
   expect(screen.getByText(/0\.79 per minute of footage/)).toBeTruthy();
 });

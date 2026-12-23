@@ -1,4 +1,4 @@
-import { addSurvey, simulateProcessing, restoreDemo, loadDemoData, presets, savePreset, areas, areaReports, saveArea, auditLog, editBox, generateAreaReport, generateReports, resetPassword, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
+import { addSurvey, simulateProcessing, restoreDemo, loadDemoData, presets, savePreset, areas, areaReports, saveArea, auditLog, editBox, generateAreaReport, reprocessSurvey, resetPassword, simulateFailure, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
 import { SURVEYS, type Survey } from "./data/seed";
 import { AIMS_2024 } from "./logic/levels";
 import { validateRegistration } from "./logic/register";
@@ -197,9 +197,9 @@ describe("survey review", () => {
     as("analyst1");
     reviewSurvey("sv08", "Approved", "Counts match the frames.");
     const s = pending();
-    expect(s.status).toBe("Approved");
+    expect(s.status).toBe("Official");
     expect(s.review).toMatchObject({ by: "analyst1", decision: "Approved", remarks: "Counts match the frames." });
-    expect(auditLog()[0]).toMatchObject({ user: "analyst1", action: "Survey approved", target: "sv08", details: "Counts match the frames." });
+    expect(auditLog()[0]).toMatchObject({ user: "analyst1", action: "Survey approved", target: "sv08", details: "Official, report generated: Counts match the frames." });
   });
   test("reject needs remarks", () => {
     as("analyst1");
@@ -320,41 +320,101 @@ describe("admin password reset", () => {
   });
 });
 
-describe("survey reports", () => {
+describe("survey reports (D1: made at approval)", () => {
   const as = (u: string) => localStorage.setItem("cw_user", u);
   const one = (id: string) => surveys().find((s) => s.id === id)!;
-  const approve = () => { as("analyst1"); reviewSurvey("sv08", "Approved", ""); };
-  test("generating reports makes an approved tier A survey Official and logs it", () => {
-    approve();
-    generateReports("sv08");
+  test("approving tier A makes the report and Official in one step, with one audit entry", () => {
+    as("analyst1");
+    const before = auditLog().length;
+    reviewSurvey("sv08", "Approved", "");
     expect(one("sv08").status).toBe("Official");
-    expect(one("sv08").report).toMatchObject({ by: "analyst1" });
-    expect(auditLog()[0]).toMatchObject({ action: "Reports generated", target: "sv08", details: "Official" });
+    expect(one("sv08").report).toMatchObject({ by: "analyst1", at: one("sv08").review!.at });
+    expect(one("sv08").report!.rows!.find(([k]) => k === "Verification")![1]).toBe("Official");
+    expect(auditLog()).toHaveLength(before + 1);
+    expect(auditLog()[0]).toMatchObject({ action: "Survey approved", target: "sv08", details: "Official, report generated" });
   });
-  test("tier B and C stay Approved (unverified) but get a report", () => {
+  test("tier B and C stay Approved (unverified) but get their report at approval", () => {
     as("analyst1");
-    generateReports("sv04");
-    expect(one("sv04").status).toBe("Approved");
-    expect(one("sv04").report).toBeTruthy();
+    reviewSurvey("sv10", "Approved", "");
+    expect(one("sv10").status).toBe("Approved");
+    expect(one("sv10").report!.rows!.find(([k]) => k === "Verification")![1]).toBe("Approved, unverified (tier B)");
+    const c = put({ ...one("sv08"), tier: "C", segments: undefined, areaM2: undefined });
+    reviewSurvey(c.id, "Approved", "");
+    expect(one(c.id).status).toBe("Approved");
+    expect(one(c.id).report).toBeTruthy();
   });
-  test("only an active analyst, only Approved surveys, only once", () => {
-    approve();
-    for (const u of ["pamo1", "admin1"]) { as(u); expect(() => generateReports("sv08")).toThrow(/analyst/); }
+  test("a rejected survey has no report", () => {
     as("analyst1");
-    expect(() => generateReports("sv10")).toThrow(/Approved/);
-    generateReports("sv08");
-    expect(() => generateReports("sv08")).toThrow(/Approved|already/);
+    reviewSurvey("sv08", "Rejected", "Too dark.");
+    expect(one("sv08").status).toBe("Rejected");
+    expect(one("sv08").report).toBeUndefined();
+  });
+  test.each(["Approved", "Rejected"] as const)("the review frames are removed when the survey is %s; counts stay (FR-16)", (decision) => {
+    as("pamo1"); openDraft("sv08"); editBox("sv08", 1, { add: { x: 10, y: 10, w: 10, h: 10 } }, ""); finishDraft("sv08");
+    expect(one("sv08").frames).toHaveLength(13);
+    as("analyst1"); reviewSurvey("sv08", decision, "checked");
+    expect(one("sv08").frames).toBeUndefined();
+    expect(one("sv08").cots).toBe(10);
+    expect(one("sv08").segments![1]).toBe(1);
+  });
+  test("old rows approved without a report get it at start-up; decided rows lose their frames", async () => {
+    const legacy = { ...one("sv08"), status: "Approved", review: { by: "analyst2", at: "2026-12-09T01:00:00.000Z", decision: "Approved", remarks: "" }, frames: [] };
+    localStorage.setItem("cw_surveys", JSON.stringify(surveys().map((s) => (s.id === "sv08" ? legacy : s.id === "sv06" ? { ...s, report: undefined } : s))));
+    await initStore();
+    expect(one("sv08")).toMatchObject({ status: "Official", report: { by: "analyst2", at: "2026-12-09T01:00:00.000Z" } });
+    expect(one("sv08").frames).toBeUndefined();
+    expect(one("sv06").status).toBe("Approved");
+    expect(one("sv06").report!.rows).toBeTruthy();
+    const again = JSON.stringify(surveys());
+    await initStore();
+    expect(JSON.stringify(surveys())).toBe(again);
   });
 });
 
-test("a generated report is a snapshot: later settings changes do not alter it", () => {
+test("a report is a snapshot taken at approval: later settings changes do not alter it", () => {
   localStorage.setItem("cw_user", "analyst1");
   reviewSurvey("sv08", "Approved", "");
-  generateReports("sv08");
   const before = surveys().find((s) => s.id === "sv08")!.report!.rows!;
   saveSettings({ ...getSettings(), name: "Stricter set", limits: [0.05, 0.1, 0.5] });
   expect(surveys().find((s) => s.id === "sv08")!.report!.rows).toEqual(before);
   expect(before.find(([k]) => k === "Threshold set")![1]).toBe(AIMS_2024.name);
+});
+
+describe("failed processing and Reprocess (UC-06)", () => {
+  const one = (id: string) => surveys().find((s) => s.id === id)!;
+  const uploaded = () => { signIn("volunteer1"); return addSurvey({ ...SURVEYS[0], status: "Uploaded", cots: 0, segments: undefined, areaM2: undefined }); };
+  test("a failed stage sets Failed with the reason; Reprocess sends it back to Processing; both are logged", () => {
+    const s = uploaded();
+    simulateFailure(s.id, "Out of memory in detection.");
+    expect(one(s.id)).toMatchObject({ status: "Failed", failure: { reason: "Out of memory in detection." } });
+    expect(auditLog()[0]).toMatchObject({ user: "volunteer1", action: "Processing failed (demo)", target: s.id, details: "Out of memory in detection." });
+    expect(() => simulateProcessing(s.id)).toThrow(/not waiting/);
+    signIn("pamo1");
+    reprocessSurvey(s.id);
+    expect(one(s.id).status).toBe("Processing");
+    expect(one(s.id).failure).toBeUndefined();
+    expect(auditLog()[0]).toMatchObject({ user: "pamo1", action: "Survey reprocessed", target: s.id, details: "Out of memory in detection." });
+    expect(() => reprocessSurvey(s.id)).toThrow(/Only a Failed survey/);
+    simulateProcessing(s.id);
+    expect(one(s.id).status).toBe("Pending Review");
+  });
+  test("only PAMO or an analyst can reprocess; only a queued survey can fail", () => {
+    const s = uploaded();
+    simulateFailure(s.id);
+    for (const u of ["volunteer1", "admin1", "nobody"]) { signIn(u); expect(() => reprocessSurvey(s.id)).toThrow(/PAMO or analyst/); }
+    expect(one(s.id).status).toBe("Failed");
+    signIn("analyst1");
+    reprocessSurvey(s.id);
+    expect(one(s.id).status).toBe("Processing");
+    expect(() => simulateFailure("sv08")).toThrow(/not waiting/);
+    signIn("maria.santos");
+    expect(() => simulateFailure(s.id)).toThrow(/PAMO, an analyst or the volunteer/);
+  });
+  test("a new upload never carries a failure", () => {
+    signIn("pamo1");
+    const s = addSurvey({ ...SURVEYS[0], status: "Uploaded", failure: { reason: "x", at: "y" } });
+    expect(s.failure).toBeUndefined();
+  });
 });
 
 describe("area report", () => {
