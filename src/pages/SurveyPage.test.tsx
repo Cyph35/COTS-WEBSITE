@@ -114,5 +114,5 @@ test("the survey page shows how it was filmed, the depth, the mean speed and the
   cleanup();
   mount("pamo1", "sv10");
   expect(screen.queryByRole("heading", { name: "Flagged for the analyst" })).toBeNull();
-  expect(screen.getByText("1,050 m, from declared length")).toBeTruthy();
+  expect(screen.getByText("1,050 m (Declared length)")).toBeTruthy();
 });

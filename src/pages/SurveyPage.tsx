@@ -41,7 +41,7 @@ function Survey({ id, provisional }: { id?: string; provisional?: (s: SurveyRow)
       ["Camera model", d.cameraModel ?? "Not given"], ["Videos", `${d.videos.length} file${d.videos.length === 1 ? "" : "s"}`], ["Secchi / visibility", [d.secchiM, d.visibilityM].map((v) => (v === undefined ? "not given" : `${v} m`)).join(" / ")],
       ["Reef depth range", d.depthMin !== undefined && d.depthMax !== undefined ? `${d.depthMin} to ${d.depthMax} m` : "Not given"],
       ["Planned sections", String(d.plannedSections ?? "Not given")], ["Crew", d.crew.join(", ") || "Not given"],
-      ["Path length", d.pathLengthM ? `${d.pathLengthM.toLocaleString()} m${d.pathSource ? `, from ${PATH_SOURCE[d.pathSource].toLowerCase()}` : ""}` : "Not known"],
+      ["Path length", d.pathLengthM ? `${d.pathLengthM.toLocaleString()} m${d.pathSource ? ` (${PATH_SOURCE[d.pathSource]})` : ""}` : "Not known"],
       // 3.5.2: the mean speed along the path, to compare with the 4-knot maximum and the AIMS 4 km/h; it never changes the level.
       ["Mean speed along the path", speed ? speedText(speed) : "Not known"],
       ["Start point", pt(d.startPoint)], ["End point", pt(d.endPoint)], ["Note", d.note ?? "Not given"]] as [string, string][] : []),
