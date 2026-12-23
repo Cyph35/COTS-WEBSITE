@@ -39,9 +39,9 @@ Buttons with an amber **DEMO** tag exist only for the presentation. They call th
 |---|---|---|
 | Header, every page | Demo data ▾ → Restore demo data | Puts all demo data back and signs out |
 | Sign-in page | Restore demo data / Start fresh | Demo set back, or an empty system (first administrator screen) |
-| Upload survey, New report | Fill demo form | Fills a towed survey: 33 min video, 8.2 km GPS track (tier A) |
+| Upload survey, New report | Fill demo form | Fills a towed survey: depth, 33 min video, 2.0 km GPS track at about 2 knots, height preset (tier A) |
 | Survey page after upload | Run processing | Simulates the processing computer, then the survey waits for review |
-| Survey page after upload | Simulate failure | Makes the processing stage fail: the survey is Failed with the error, and PAMO or an analyst can **Reprocess** |
+| Survey page after upload | Simulate failure | Makes the processing stage fail: the survey is Failed with the error, and PAMO, an analyst or the volunteer who uploaded it can **Reprocess** |
 | Reports (analyst) | Generate demo area report | Area report for the area with the most approved surveys |
 | Overview, Surveys, Sites, Presets (when empty) | Load demo data | Adds the missing demo areas, presets and surveys |
 | First administrator screen | Fill demo administrator | Fills the form |
@@ -55,8 +55,8 @@ Before you start: on the sign-in page, click **Restore demo data**.
    - Open the layers button (top right of the map): switch to **Satellite**, turn layers on and off.
    - Point out the level counts, *Needs attention*, and the site ranking. Levels use the threshold set "AIMS (2024a): system default threshold set", per tow: No Outbreak up to 0.1, Potential Outbreak up to 0.22, Established Outbreak up to 1, Severe Outbreak above 1 COTS per tow. Each site shows a range from the 95% interval of its pooled count: Site A Severe Outbreak (24.5 per tow), Site B Established to Severe Outbreak (0.80), Site F No Outbreak to Severe Outbreak (0.62, a small area gives a wide range), Site C No Outbreak to Established Outbreak (0.16), Site E No COTS Observed to Potential Outbreak (0), Site D No Outbreak (0.017). *Needs attention* lists Sites A, B, F and C, whose range reaches Established or Severe Outbreak; Site D's pending survey sv08 would widen its range to No Outbreak to Established Outbreak once approved.
 2. **Upload and process** (still `pamo1`)
-   - **Upload survey** → **Fill demo form** → **Upload and analyze**.
-   - On the survey page, **Simulate failure** first: the survey is **Failed** and shows the error. **Reprocess** puts it back to Processing (PAMO and analysts only; a volunteer sees the error but not the button).
+   - **Upload survey** → **Fill demo form**. The panel shows the expected tier and the mean speed along the track. Tiers: A needs a trained account (PAMO, analysts, volunteers marked as trained), a GPX track and a height preset, filmed by boat tow, snorkel or scuba; B needs a trained account and a path of at least 100 m (GPX track, declared length, or start and end points); everything else is C. Change **Depth** to 30 m: the upload is still allowed but is **flagged for the analyst** (outside the area's depth range). Set it back, then **Upload and analyze**.
+   - On the survey page, **Simulate failure** first: the survey is **Failed** and shows the error. **Reprocess** puts it back to Processing (PAMO, analysts, or the volunteer for their own survey).
    - **Run processing**: the four stages run, then the count, surveyed area and tow sections appear.
    - **Open Draft**: add or remove a box on a frame, then **Finish editing**. The count changes by one per box.
 3. **Review as analyst** (sign out, `analyst1`)

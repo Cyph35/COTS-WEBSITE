@@ -34,3 +34,13 @@ export function parsePoints(text: string): [number, number][] | null {
   const rows = text.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => l.split(/\s*,\s*|\s+/).map((x) => (x === "" ? NaN : Number(x))));
   return rows.every((r) => r.length === 2 && r.every(Number.isFinite)) ? (rows as [number, number][]) : null;
 }
+
+// Ray casting on [lat, lng] points; fine for small reef polygons that do not cross the antimeridian.
+export function insidePolygon([y, x]: [number, number], poly: [number, number][]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [yi, xi] = poly[i], [yj, xj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}

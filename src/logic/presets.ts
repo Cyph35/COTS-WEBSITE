@@ -21,3 +21,7 @@ export function validatePreset(f: PresetForm, others: Pick<HeightPreset, "id" | 
   else if (f.calibratedOn > today) e.calibratedOn = "The calibration date cannot be in the future.";
   return e;
 }
+
+// UC-17 4b: "The swath range is more than 5% of the mean swath width; the system warns that the preset should be recalibrated." A warning, not a refusal.
+export const recalibrateWarning = (p: Pick<HeightPreset, "swathM" | "swathRangeM">) =>
+  p.swathM > 0 && p.swathRangeM > 0.05 * p.swathM ? `The range of measurements is more than 5% of the swath width (${Math.round((p.swathRangeM / p.swathM) * 1000) / 10}%): recalibrate this preset.` : undefined;

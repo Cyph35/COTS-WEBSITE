@@ -78,8 +78,10 @@ export default function ReportPage() {
           ]} /></section>
         <section className="space-y-4"><h2 className={h2}>2. Supporting survey data</h2>
           <Table n={2} title="Measurements and basis of the rating" head={["Measure", "Value"]} rows={[
-            ["Survey date", day(r["Date"] ?? s.date)], ["Survey tier", r["Tier"] ?? ""],
-            ["Surveyed area", m2 ? `${num(String(m2))} m²` : ""], ["Path length", r["Path length (m)"] ? `${num(r["Path length (m)"])} m` : ""],
+            ["Survey date", day(r["Date"] ?? s.date)], ["Survey tier", r["Tier"] ?? ""], ["How filmed", r["How filmed"] ?? ""],
+            ...(r["Depth (m)"] ? [["Depth", `${r["Depth (m)"]} m`] as [string, string]] : []),
+            ["Surveyed area", m2 ? `${num(String(m2))} m²` : ""], ["Path length", r["Path length (m)"] ? `${num(r["Path length (m)"])} m${r["Path length source"] ? `, from ${r["Path length source"].toLowerCase()}` : ""}` : ""],
+            ...(r["Mean speed along the path"] ? [["Mean speed along the path", r["Mean speed along the path"]] as [string, string]] : []),
             // Reports saved before the revised method used the mean per complete tow segment.
             ...(r["This survey: COTS per tow segment (T)"] ? [["COTS per tow segment (T)", r["This survey: COTS per tow segment (T)"]] as [string, string]]
               : has("This survey: COTS per tow (T)") ? [["COTS per tow, this survey (T)", r["This survey: COTS per tow (T)"] ?? ""] as [string, string]] : []),
@@ -94,11 +96,11 @@ export default function ReportPage() {
           <Table n={3} title="Administrative and verification details" head={["Detail", "Entry"]} rows={[
             ["Survey ID", s.id], ["Status", r["Status"] ?? ""], ["Verification", r["Verification"] ?? ""], ["Recorded by", r["Recorded by"] ?? ""],
             ["Approved by", r["Approved by"] ?? ""], ["Approved at", r["Approved at"] ? stamp(r["Approved at"]) : ""],
-            ["Remarks", r["Remarks"] || "None"], ["Report generated", genAt ? `${stamp(genAt)}, by ${genBy}` : ""],
+            ["Flags", r["Flags"] || "None"], ["Remarks", r["Remarks"] || "None"], ["Report generated", genAt ? `${stamp(genAt)}, by ${genBy}` : ""],
           ]} />
           <p><b>Note.</b> {perHa
             ? "The site level is a screening range from the threshold set in Table 2: the 95% interval of the pooled count of approved tier A surveys, as COTS per hectare (count × 10,000 m² ÷ area)."
-            : `The site level is ${r["Level unit"] ? "a" : "an AIMS-referenced"} screening range from the threshold set in Table 2: the 95% interval of the pooled count of approved tier A surveys, as COTS per tow (count × 2,000 m² ÷ area).`} Densities are apparent, not corrected for detectability. Confirming an outbreak and deciding on a response remain with SBPS analysts. Tier B and C reports are approved but unverified, and are never ranked.</p>
+            : `The site level is ${r["Level unit"] ? "a" : "an AIMS-referenced"} screening range from the threshold set in Table 2: the 95% interval of the pooled count of approved tier A surveys, as COTS per tow (count × 2,000 m² ÷ area).`} Densities are apparent, not corrected for detectability.{r["How filmed"] && r["How filmed"] !== "Boat tow" && level ? " The level limits were set for manta tows, so a level from a dive or snorkel survey may read higher." : ""} Confirming an outbreak and deciding on a response remain with SBPS analysts. Tier B and C reports are approved but unverified, and are never ranked.</p>
         </section>
       </article>
     </div>

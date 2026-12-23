@@ -36,7 +36,7 @@ const sendWithLength = async () => {
   go("/new?area=a1");
   expect(await screen.findByRole("heading", { name: "New report" })).toBeTruthy();
   expect(screen.queryByLabelText(/^Who recorded/)).toBeNull(); // the account decides, not the form
-  type(/^Start time/, "08:30"); type(/^How filmed/, "tow"); type(/shallowest/i, "3"); type(/deepest/i, "9");
+  type(/^Start time/, "08:30"); type(/^How filmed/, "tow"); type(/^Depth \(m\)/, "6");
   fireEvent.click(screen.getByLabelText("I know the path length"));
   type(/^Path length/, "150");
   fireEvent.change(document.querySelector('input[accept*="video"]')!, { target: { files: [new File(["x"], "dive.mp4", { type: "video/mp4" })] } });
@@ -141,7 +141,7 @@ test("a volunteer's report leaves out the site level and rank, which pool other 
 test("losing the trained mark while the form is open: the report is saved as a tier C public report", async () => {
   go("/new?area=a1");
   await screen.findByRole("heading", { name: "New report" });
-  type(/^Start time/, "08:30"); type(/^How filmed/, "tow"); type(/shallowest/i, "3"); type(/deepest/i, "9");
+  type(/^Start time/, "08:30"); type(/^How filmed/, "tow"); type(/^Depth \(m\)/, "6");
   fireEvent.click(screen.getByLabelText("I know the path length"));
   type(/^Path length/, "150");
   fireEvent.change(document.querySelector('input[accept*="video"]')!, { target: { files: [new File(["x"], "dive.mp4", { type: "video/mp4" })] } });

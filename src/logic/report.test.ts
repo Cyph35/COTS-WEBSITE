@@ -64,3 +64,15 @@ test("D2: an Approved (not yet Official) tier A survey already counts toward the
   const all = SURVEYS.map((s) => (s.id === "sv08" ? sv08 : s));
   expect(get(surveyReport(sv08, all, AIMS_2024, today), "Site COTS and surveyed area, pooled")).toBe("10 COTS in 146000 m²");
 });
+
+test("every report states how the survey was filmed; tier B names its path source; flags and GPX mean speed appear (3.5.2, 3.5.3, FR-22)", () => {
+  const sv05 = SURVEYS.find((s) => s.id === "sv05")!;
+  expect(get(surveyReport(sv05, SURVEYS, AIMS_2024, today), "How filmed")).toBe("Snorkel");
+  const r = surveyReport(SURVEYS.find((s) => s.id === "sv04")!, SURVEYS, AIMS_2024, today);
+  expect([get(r, "How filmed"), get(r, "Path length source"), get(r, "Mean speed along the path"), get(r, "Flags")]).toEqual(["Scuba", "Declared length", "", ""]);
+  const gpx = { name: "t.gpx", points: 10, distanceM: 1800, start: "2026-12-01T01:00:00Z", end: "2026-12-01T01:30:00Z" };
+  const s: Survey = { ...sv05, details: { ...sv05.details!, gpx, flags: ["Start point lies outside the area polygon"] } };
+  const r2 = surveyReport(s, SURVEYS, AIMS_2024, today);
+  expect(get(r2, "Mean speed along the path")).toBe("1.00 m/s (1.9 knots, 3.6 km/h)");
+  expect(get(r2, "Flags")).toBe("Start point lies outside the area polygon");
+});

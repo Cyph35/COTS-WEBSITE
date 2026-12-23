@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth";
-import { FILMED, type Survey as SurveyRow } from "../data/seed";
+import { FILMED, PATH_SOURCE, type Survey as SurveyRow } from "../data/seed";
 import { LevelBadge, TierBadge } from "../levelStyle";
 import { provisionalRange } from "../logic/levels";
-import { areas, getSettings, isOwnSurvey, openDraft, reprocessSurvey, reviewSurvey, simulateFailure, simulateProcessing, surveys } from "../store";
+import { meanSpeed, speedText } from "../logic/gpx";
+import { areas, canReprocess, getSettings, isOwnSurvey, openDraft, reprocessSurvey, reviewSurvey, simulateFailure, simulateProcessing, surveys } from "../store";
 import { downloadCsv } from "./ReportPage";
 import { DemoButton, Field, inputCls } from "../ui";
 
@@ -26,7 +27,8 @@ function Survey({ id, provisional }: { id?: string; provisional?: (s: SurveyRow)
   const [done, setDone] = useState("");
   const head = useRef<HTMLHeadingElement>(null);
   if (!s) return <p>Survey not found. <Link className="text-brand underline" to="/">Back to Overview</Link></p>;
-  const d = s.details;
+  const d = s.details, speed = d?.gpx && meanSpeed(d.gpx);
+  const pt = (p?: [number, number]) => (p ? p.join(", ") : "Not given");
   const rows: [string, string][] = [
     ["Area", areas().find((a) => a.id === s.areaId)?.name ?? "–"], ["Date", s.date], ["Status", s.status], ["Recorded by", s.reporter],
     ...(s.failure ? [["Error", s.failure.reason]] as [string, string][] : []),
@@ -35,8 +37,14 @@ function Survey({ id, provisional }: { id?: string; provisional?: (s: SurveyRow)
       ...(s.tier === "C" ? [["COTS per minute of footage", s.minutes > 0 ? (s.cots / s.minutes).toFixed(2) : "Footage length not known"]] : []),
       ...(s.areaM2 ? [["Surveyed area", `${s.areaM2.toLocaleString()} m²`]] : []), ...(s.segments ? [["Tow sections", String(s.segments.length)]] : []),
       ...(s.pathM ? [["Path surveyed", `${s.pathM.toLocaleString()} m`]] : [])] as [string, string][]),
-    ...(d ? [["Start time", d.startTime ?? "Not given"], ["How filmed", d.filmedMethod ? FILMED[d.filmedMethod] : "Not given"], ["Videos", `${d.videos.length} file${d.videos.length === 1 ? "" : "s"}`], ["Secchi / visibility", [d.secchiM, d.visibilityM].map((v) => (v === undefined ? "not given" : `${v} m`)).join(" / ")], ["Reef depth", `${d.depthMin} to ${d.depthMax} m`],
-      ["Planned sections", String(d.plannedSections ?? "Not given")], ["Crew", d.crew.join(", ") || "Not given"], ["Path length", d.pathLengthM ? `${d.pathLengthM.toLocaleString()} m` : "Not known"]] as [string, string][] : []),
+    ...(d ? [["Start time", d.startTime ?? "Not given"], ["How filmed", d.filmedMethod ? FILMED[d.filmedMethod] : "Not given"], ["Depth", d.depthM !== undefined ? `${d.depthM} m` : "Not given"],
+      ["Camera model", d.cameraModel ?? "Not given"], ["Videos", `${d.videos.length} file${d.videos.length === 1 ? "" : "s"}`], ["Secchi / visibility", [d.secchiM, d.visibilityM].map((v) => (v === undefined ? "not given" : `${v} m`)).join(" / ")],
+      ["Reef depth range", d.depthMin !== undefined && d.depthMax !== undefined ? `${d.depthMin} to ${d.depthMax} m` : "Not given"],
+      ["Planned sections", String(d.plannedSections ?? "Not given")], ["Crew", d.crew.join(", ") || "Not given"],
+      ["Path length", d.pathLengthM ? `${d.pathLengthM.toLocaleString()} m${d.pathSource ? `, from ${PATH_SOURCE[d.pathSource].toLowerCase()}` : ""}` : "Not known"],
+      // 3.5.2: the mean speed along the path, to compare with the 4-knot maximum and the AIMS 4 km/h; it never changes the level.
+      ["Mean speed along the path", speed ? speedText(speed) : "Not known"],
+      ["Start point", pt(d.startPoint)], ["End point", pt(d.endPoint)], ["Note", d.note ?? "Not given"]] as [string, string][] : []),
     ...(s.review ? [["Reviewed by", `${s.review.by}, ${new Date(s.review.at).toLocaleString()}`], ["Remarks", s.review.remarks || "None"]] as [string, string][] : []),
   ];
   const waiting = s.status === "Pending Review";
@@ -60,10 +68,13 @@ function Survey({ id, provisional }: { id?: string; provisional?: (s: SurveyRow)
       <div className="flex flex-wrap items-center gap-3"><h1 ref={head} tabIndex={-1} className="text-xl font-semibold">Survey {s.id}</h1><TierBadge tier={s.tier} /></div>
       <p role="status" className="text-sm font-medium text-emerald-700">{done}</p>
       <div className="card divide-y divide-line">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 px-5 py-3 text-sm"><span className="text-muted">{k}</span><span className="text-right font-medium">{v}</span></div>)}</div>
+      {!!d?.flags?.length && <section className="card border-amber-300 p-5" aria-labelledby="flags-h">
+        <h2 id="flags-h" className="font-semibold text-amber-900">Flagged for the analyst</h2>
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{d.flags.map((x) => <li key={x}>{x}</li>)}</ul></section>}
       {note && <p className="text-sm text-muted">{note}</p>}
-      {queued && <Processing id={s.id} onDone={() => { setS(surveys().find((x) => x.id === s.id)); setDone(`Processing finished. Survey ${s.id} is waiting for review.`); }}
+      {queued && <Processing id={s.id} tierA={s.tier === "A"} onDone={() => { setS(surveys().find((x) => x.id === s.id)); setDone(`Processing finished. Survey ${s.id} is waiting for review.`); }}
         onFail={() => { setS(surveys().find((x) => x.id === s.id)); setDone(""); }} />}
-      {s.status === "Failed" && <Failed id={s.id} canReprocess={me?.role === "pamo" || me?.role === "analyst"} onDone={() => { setS(surveys().find((x) => x.id === s.id)); setDone(`Survey ${s.id} is queued for processing again.`); }} />}
+      {s.status === "Failed" && <Failed id={s.id} canReprocess={canReprocess(s, me ?? undefined)} onDone={() => { setS(surveys().find((x) => x.id === s.id)); setDone(`Survey ${s.id} is queued for processing again.`); }} />}
       {s.tier === "A" && (waiting || s.status === "Editing") && provisional && <section className="card space-y-1 p-5" aria-labelledby="prov-h">
         <h2 id="prov-h" className="flex items-center gap-2 font-semibold">Provisional level <span className="rounded bg-slate-200 px-1.5 text-xs font-semibold uppercase tracking-wide text-slate-700">Unreviewed</span></h2>
         <div className="text-sm">{provisional(s)}</div>
@@ -90,17 +101,19 @@ function Survey({ id, provisional }: { id?: string; provisional?: (s: SurveyRow)
   );
 }
 
+// Sections and density are added for tier A only (3.5.2).
 const STAGES = ["Reading video and GPX", "Detecting starfish in frames", "Tracking and counting", "Splitting into tow sections"];
 // Demo only: walks through the worker's stages, then saves a made-up count (simulateProcessing).
-function Processing({ id, onDone, onFail }: { id: string; onDone: () => void; onFail: () => void }) {
+function Processing({ id, tierA, onDone, onFail }: { id: string; tierA: boolean; onDone: () => void; onFail: () => void }) {
+  const stages = tierA ? STAGES : STAGES.slice(0, -1);
   const [step, setStep] = useState(-1);
   const [error, setError] = useState("");
   useEffect(() => {
     if (step < 0) return;
-    if (step < STAGES.length) { const t = setTimeout(() => setStep(step + 1), 700); return () => clearTimeout(t); }
+    if (step < stages.length) { const t = setTimeout(() => setStep(step + 1), 700); return () => clearTimeout(t); }
     try { simulateProcessing(id); onDone(); } catch (e) { setError((e as Error).message); }
-  }, [step, id, onDone]);
-  const pct = Math.round((Math.max(step, 0) / STAGES.length) * 100);
+  }, [step, id, onDone, stages.length]);
+  const pct = Math.round((Math.max(step, 0) / stages.length) * 100);
   return (
     <section className="card space-y-3 p-5" aria-labelledby="proc-h">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -112,20 +125,20 @@ function Processing({ id, onDone, onFail }: { id: string; onDone: () => void; on
         : <>
           <div className="h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Processing progress">
             <div className="h-full bg-brand transition-all duration-500" style={{ width: `${pct}%` }} /></div>
-          <ol className="space-y-1 text-sm">{STAGES.map((label, i) => <li key={label} className={i < step ? "text-emerald-700" : i === step ? "font-medium" : "text-muted"}>{i < step ? "✓ " : i === step ? "… " : ""}{label}</li>)}</ol>
+          <ol className="space-y-1 text-sm">{stages.map((label, i) => <li key={label} className={i < step ? "text-emerald-700" : i === step ? "font-medium" : "text-muted"}>{i < step ? "✓ " : i === step ? "… " : ""}{label}</li>)}</ol>
         </>}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     </section>
   );
 }
 
-// UC-06 4a/4b: a failed job shows its error (in the table above) and, for PAMO and analysts, a Reprocess control.
+// UC-06 4a/4b: a failed job shows its error (in the table above) and a Reprocess control for PAMO, analysts and the volunteer who uploaded it.
 function Failed({ id, canReprocess, onDone }: { id: string; canReprocess: boolean; onDone: () => void }) {
   const [error, setError] = useState("");
   return (
     <section className="card space-y-3 border-red-200 p-5" aria-labelledby="fail-h">
       <h2 id="fail-h" className="font-semibold text-red-800">Processing failed</h2>
-      <p className="text-sm text-muted">{canReprocess ? "Reprocess queues the job again; it resumes from its last completed stage." : "PAMO or an SBPS analyst can reprocess it."}</p>
+      <p className="text-sm text-muted">{canReprocess ? "Reprocess queues the job again; it resumes from its last completed stage." : "PAMO, an SBPS analyst or the volunteer who uploaded it can reprocess it."}</p>
       {canReprocess && <button className={`${btn} bg-brand text-white`} onClick={() => { try { reprocessSurvey(id); onDone(); } catch (e) { setError((e as Error).message); } }}>Reprocess</button>}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     </section>

@@ -1,8 +1,10 @@
 import { Link, useSearchParams } from "react-router-dom";
 import type { SurveyStatus } from "../data/seed";
 import { useAuth } from "../auth";
-import { TierBadge } from "../levelStyle";
-import { areas, surveys, loadDemoData } from "../store";
+import { LevelBadge, TierBadge } from "../levelStyle";
+import { provisionalRange, type LevelKey } from "../logic/levels";
+import { density100 } from "../logic/siteStats";
+import { areas, getSettings, surveys, loadDemoData } from "../store";
 import { Field, inputCls, DemoButton } from "../ui";
 
 export const STATUSES: SurveyStatus[] = ["Created", "Uploaded", "Processing", "Failed", "Pending Review", "Editing", "Approved", "Official", "Rejected"];
@@ -18,8 +20,15 @@ export default function Surveys({ mine = false }: { mine?: boolean }) {
   // Unknown URL values fall back to "All", so the dropdowns always match the table.
   const all = surveys().filter((s) => !mine || s.uploadedBy === me?.username);
   const AREAS = areas().filter((a) => !mine || all.some((s) => s.areaId === a.id));
+  const set0 = getSettings(), keys = set0.levels.map((l) => l.key);
   const status = STATUSES.find((s) => s === q.get("status")) ?? "", site = AREAS.find((a) => a.id === q.get("site"))?.id ?? "";
-  const rows = all.filter((s) => (!status || s.status === status) && (!site || s.areaId === site)).sort((a, b) => b.date.localeCompare(a.date));
+  const day = (k: string) => (/^\d{4}-\d{2}-\d{2}$/.test(q.get(k) ?? "") ? q.get(k)! : "");
+  const from = day("from"), to = day("to"), level = keys.find((k) => k === q.get("level")) ?? "";
+  // UC-12: the level of a survey is the range from its own count, shown only once approved (Table 31: unreviewed and rejected results are excluded).
+  const levelOf = (s: (typeof all)[number]) => (s.status === "Approved" || s.status === "Official" ? provisionalRange(s, set0) : null);
+  const hasLevel = (s: (typeof all)[number]) => { const r = levelOf(s), i = keys.indexOf(level as LevelKey); return !!r && keys.indexOf(r.low) <= i && i <= keys.indexOf(r.high); };
+  const rows = all.filter((s) => (!status || s.status === status) && (!site || s.areaId === site) && (!from || s.date >= from) && (!to || s.date <= to) && (!level || hasLevel(s)))
+    .sort((a, b) => b.date.localeCompare(a.date));
   const set = (k: string, v: string) => { const n = new URLSearchParams(q); if (v) n.set(k, v); else n.delete(k); setQ(n, { replace: true }); };
 
   return (
@@ -33,20 +42,25 @@ export default function Surveys({ mine = false }: { mine?: boolean }) {
           <option value="">All statuses</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></Field>
         <Field label="Site"><select className={`${inputCls} h-9 w-48`} value={site} onChange={(e) => set("site", e.target.value)}>
           <option value="">All sites</option>{AREAS.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
+        <Field label="From"><input type="date" className={`${inputCls} h-9 w-40`} value={from} max={to || undefined} onChange={(e) => set("from", e.target.value)} /></Field>
+        <Field label="To"><input type="date" className={`${inputCls} h-9 w-40`} value={to} min={from || undefined} onChange={(e) => set("to", e.target.value)} /></Field>
+        <Field label="Level"><select className={`${inputCls} h-9 w-48`} value={level} onChange={(e) => set("level", e.target.value)}>
+          <option value="">All levels</option>{set0.levels.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}</select></Field>
       </div>
 
       <section className="card overflow-x-auto">
         <table aria-label="Surveys" className="w-full text-left text-sm">
-          <thead className="border-b border-line bg-slate-50"><tr>{["Survey", "Date", "Site", "Municipality", "Tier", "COTS", "Area", "Status"].map((h) =>
-            <th key={h} scope="col" className={`${th} ${h === "COTS" || h === "Area" ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
+          <thead className="border-b border-line bg-slate-50"><tr>{["Survey", "Date", "Site", "Municipality", "Tier", "COTS", "Area", "COTS per 100 m²", "Level", "Status"].map((h) =>
+            <th key={h} scope="col" className={`${th} ${["COTS", "Area", "COTS per 100 m²"].includes(h) ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-line">
-            {rows.length === 0 && <tr><td colSpan={8} className={`${td} text-muted`}>{mine && !all.length ? "You have not sent a report yet." : "No surveys match these filters."}</td></tr>}
-            {rows.map((s) => { const a = AREAS.find((x) => x.id === s.areaId);
+            {rows.length === 0 && <tr><td colSpan={10} className={`${td} text-muted`}>{mine && !all.length ? "You have not sent a report yet." : "No surveys match these filters."}</td></tr>}
+            {rows.map((s) => { const a = AREAS.find((x) => x.id === s.areaId), r = levelOf(s);
               return (<tr key={s.id} className="hover:bg-slate-50">
                 <td className={td}><Link className="font-medium text-brand underline-offset-2 hover:underline" to={`/surveys/${s.id}`}>{s.id}</Link></td>
                 <td className={td}>{fmt(s.date)}</td><td className={`${td} font-medium`}>{a?.name ?? "–"}</td><td className={td}>{a?.municipality ?? "–"}</td>
                 <td className={td}><TierBadge tier={s.tier} /></td><td className={`${td} num text-right`}>{s.cots}</td>
-                <td className={`${td} num text-right`}>{s.tier === "A" && s.areaM2 ? `${s.areaM2.toLocaleString()} m²` : "–"}</td><td className={td}>{s.status}</td></tr>); })}
+                <td className={`${td} num text-right`}>{s.tier === "A" && s.areaM2 ? `${s.areaM2.toLocaleString()} m²` : "–"}</td>
+                <td className={`${td} num text-right`}>{s.tier === "A" && s.areaM2 ? density100(s).toFixed(2) : "–"}</td><td className={td}>{r ? <LevelBadge range={r} /> : "–"}</td><td className={td}>{s.status}</td></tr>); })}
           </tbody>
         </table>
       </section>

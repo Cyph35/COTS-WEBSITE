@@ -20,3 +20,13 @@ export function parseGpx(xml: string): GpxSummary {
   const times = pts.map((p) => p.t).filter(Boolean) as string[];
   return { points: pts.length, distanceM, start: times[0], end: times[times.length - 1] };
 }
+
+// 3.4.3: boat tows at 2 knots, maximum 4 knots. 1 knot = 1,852 m per hour.
+export const KNOT_MS = 1852 / 3600;
+export const MAX_SPEED_MS = 4 * KNOT_MS;
+/** Mean speed along the path (3.5.2): track distance ÷ time from first to last fix, in m/s; undefined without both times. */
+export function meanSpeed(g: { distanceM: number; start?: string; end?: string }): number | undefined {
+  const s = (Date.parse(g.end ?? "") - Date.parse(g.start ?? "")) / 1000;
+  return s > 0 ? g.distanceM / s : undefined;
+}
+export const speedText = (ms: number) => `${ms.toFixed(2)} m/s (${(ms / KNOT_MS).toFixed(1)} knots, ${(ms * 3.6).toFixed(1)} km/h)`;

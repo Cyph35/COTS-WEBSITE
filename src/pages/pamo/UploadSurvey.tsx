@@ -1,13 +1,13 @@
 import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CircleCheck, FileVideo, MapPinned, Upload, X } from "lucide-react";
-import { FILMED, type FilmedMethod, type GpxInfo, type PositionSource, type SourceKind, type Survey, type VideoInfo } from "../../data/seed";
+import { FILMED, PATH_SOURCE, type FilmedMethod, type GpxInfo, type PathSource, type PositionSource, type SourceKind, type Survey, type VideoInfo } from "../../data/seed";
 import { useAuth } from "../../auth";
 import { DemoButton, Field, inputCls } from "../../ui";
 import { TierBadge } from "../../levelStyle";
-import { parseGpx } from "../../logic/gpx";
-import { expectedTier } from "../../logic/tier";
-import { validateUpload, type UploadErrors } from "../../logic/uploadForm";
+import { haversineM, meanSpeed, parseGpx, speedText } from "../../logic/gpx";
+import { expectedTier, uploadFlags } from "../../logic/tier";
+import { parsePoint, validateUpload, type UploadErrors } from "../../logic/uploadForm";
 import { addSurvey, areas, presets, users } from "../../store";
 
 const SOURCES: { v: SourceKind; l: string }[] = [
@@ -16,7 +16,7 @@ const SOURCES: { v: SourceKind; l: string }[] = [
 const TIER_TEXT = {
   A: "Density, infestation level and removal priority rank after an analyst approves it.",
   B: "Count and path length only. No area, density or level, and not ranked.",
-  C: "COTS per minute and an early-warning flag only. No density and no level.",
+  C: "Count and COTS per minute of footage only. No density and no level.",
 } as const;
 
 const readVideo = (file: File) => new Promise<VideoInfo & { warn?: string }>((resolve) => {
@@ -42,8 +42,9 @@ export default function UploadSurvey() {
   const volunteer = user?.role === "volunteer";
   const trained = !!users().find((u) => u.username === user?.username)?.trained; // read now: an administrator may have changed it since sign-in
   const active = presets().filter((p) => p.active);
-  const [f, setF] = useState({ areaId: openAreas.find((a) => a.id === asked)?.id ?? "", sourceKind: "sbps" as SourceKind, reporter: "", date: today, startTime: "", filmedMethod: "", secchi: "", visibility: "", depthMin: "", depthMax: "",
-    sections: "", crew: user?.name.replace(" (demo)", "") ?? "", presetId: active[0]?.id ?? "", positionSource: "gpx" as PositionSource, pathLength: "" });
+  const [f, setF] = useState({ areaId: openAreas.find((a) => a.id === asked)?.id ?? "", sourceKind: "sbps" as SourceKind, reporter: "", date: today, startTime: "", filmedMethod: "", depth: "", secchi: "", visibility: "", depthMin: "", depthMax: "",
+    sections: "", crew: user?.name.replace(" (demo)", "") ?? "", presetId: active[0]?.id ?? "", positionSource: "gpx" as PositionSource, pathLength: "",
+    cameraModel: "", startPoint: "", endPoint: "", note: "" });
   const [videos, setVideos] = useState<(VideoInfo & { warn?: string })[]>([]);
   const [gpx, setGpx] = useState<GpxInfo | null>(null);
   const [gpxErr, setGpxErr] = useState("");
@@ -53,9 +54,17 @@ export default function UploadSurvey() {
   const sourceKind: SourceKind = volunteer ? (trained ? "trained_volunteer" : "public") : f.sourceKind;
   const reporter = volunteer ? user!.name : f.reporter;
   const preset = active.find((p) => p.id === f.presetId);
-  const pathLengthM = f.positionSource === "gpx" ? gpx?.distanceM : f.positionSource === "length" ? Number(f.pathLength) || undefined : undefined;
+  const area = openAreas.find((a) => a.id === f.areaId);
+  const startPoint = parsePoint(f.startPoint) ?? undefined, endPoint = parsePoint(f.endPoint) ?? undefined;
+  // Path length sources (3.4.3): a GPX track, a declared (transect or map) length, or else the straight line between the two points.
+  const pathSource: PathSource | undefined = f.positionSource === "gpx" ? (gpx ? "gpx" : undefined) : f.positionSource === "length" ? (Number(f.pathLength) > 0 ? "length" : undefined)
+    : startPoint && endPoint ? "points" : undefined;
+  const pathLengthM = pathSource === "gpx" ? gpx!.distanceM : pathSource === "length" ? Number(f.pathLength) : pathSource === "points" ? haversineM(startPoint!, endPoint!) : undefined;
   const tier = useMemo(() => expectedTier({ hasGpx: f.positionSource === "gpx" && !!gpx, hasPreset: !!preset && f.positionSource === "gpx" && !!gpx, pathLengthM, source: sourceKind, untrained: volunteer && !trained, filmedMethod: f.filmedMethod }),
     [f.positionSource, gpx, preset, pathLengthM, sourceKind, volunteer, trained, f.filmedMethod]);
+  const depthM = Number(f.depth) > 0 ? Number(f.depth) : undefined;
+  const flags = [...(tier.flag ? [tier.flag] : []), ...uploadFlags({ depthM, startPoint, endPoint, gpx: f.positionSource === "gpx" ? gpx ?? undefined : undefined }, area)];
+  const speed = f.positionSource === "gpx" && gpx ? meanSpeed(gpx) : undefined;
 
   const addVideos = async (e: ChangeEvent<HTMLInputElement>) => {
     const files = [...(e.target.files ?? [])];
@@ -83,19 +92,22 @@ export default function UploadSurvey() {
       areaId: f.areaId, date: f.date, tier: tier.tier, status: analyze ? "Uploaded" : "Created", cots: 0, minutes: Math.round(videos.reduce((s, v) => s + v.durationS, 0) / 60),
       source: sourceKind === "sbps" ? "sbps" : sourceKind === "trained_volunteer" ? "volunteer" : "public",
       reporter: sourceKind === "sbps" ? user!.name : reporter.trim(), uploadedBy: user!.username,
-      details: { presetId: tier.tier === "A" ? preset?.id : undefined, startTime: f.startTime, filmedMethod: f.filmedMethod as FilmedMethod, secchiM: opt(f.secchi), visibilityM: opt(f.visibility), depthMin: Number(f.depthMin), depthMax: Number(f.depthMax),
-        plannedSections: opt(f.sections), crew, sourceKind, positionSource: f.positionSource, pathLengthM: pathLengthM ? Math.round(pathLengthM) : undefined,
-        videos: videos.map(({ warn: _w, ...v }) => v), gpx: gpx ?? undefined },
+      details: { presetId: tier.tier === "A" ? preset?.id : undefined, startTime: f.startTime, filmedMethod: f.filmedMethod as FilmedMethod, depthM, secchiM: opt(f.secchi), visibilityM: opt(f.visibility), depthMin: opt(f.depthMin), depthMax: opt(f.depthMax),
+        plannedSections: opt(f.sections), crew, sourceKind, positionSource: f.positionSource, pathLengthM: pathLengthM ? Math.round(pathLengthM) : undefined, pathSource,
+        videos: videos.map(({ warn: _w, ...v }) => v), gpx: f.positionSource === "gpx" ? gpx ?? undefined : undefined,
+        cameraModel: f.cameraModel.trim() || undefined, startPoint, endPoint, note: f.note.trim() || undefined },
     } as Omit<Survey, "id">); } catch (x) { const m = (x as Error).message; setErrs(/preset/.test(m) ? { presetId: m } : /trained/.test(m) ? { positionSource: m } : { areaId: m }); return; }
     nav(`/surveys/${row.id}`);
   };
 
-  // Demo: a 33-minute towed survey with an 8.2 km track, so the result is tier A when a preset is active.
+  // Demo: a 33-minute boat tow over a 2.0 km track (about 2 knots, the protocol speed), so the result is tier A when a preset is active.
   const fillDemo = () => {
-    setF({ ...f, areaId: f.areaId || openAreas[0]?.id || "", date: today, startTime: "09:00", filmedMethod: "tow", secchi: "8", visibility: "12", depthMin: "3", depthMax: "12", sections: "",
+    const a = area ?? openAreas[0];
+    setF({ ...f, areaId: a?.id ?? "", date: today, startTime: "09:00", filmedMethod: "tow", depth: a ? String((a.depthMin + a.depthMax) / 2) : "6", secchi: "8", visibility: "12", depthMin: "", depthMax: "", sections: "",
+      cameraModel: "GoPro HERO12 Black",
       crew: f.crew || "J. Dela Cruz, M. Santos", presetId: f.presetId || active[0]?.id || "", positionSource: "gpx" });
     setVideos([{ name: "GX010042.MP4", sizeMb: 3870, durationS: 1980, width: 3840, height: 2160 }]);
-    setGpx({ name: "tow-2026-demo.gpx", points: 1980, distanceM: 8200, start: `${today}T01:00:00Z`, end: `${today}T01:33:00Z` });
+    setGpx({ name: "tow-2026-demo.gpx", points: 1980, distanceM: 2000, start: `${today}T01:00:00Z`, end: `${today}T01:33:00Z` });
     setGpxErr(""); setErrs({});
   };
   const sectionM = preset ? 100 / preset.swathM : undefined;
@@ -105,7 +117,7 @@ export default function UploadSurvey() {
       <div>
         <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-xl font-semibold">{volunteer ? "New report" : "Upload survey"}</h1>
           <DemoButton onClick={fillDemo}>Fill demo form</DemoButton></div>
-        <p className="mt-0.5 text-sm text-muted">Secchi depth, visibility, sections and crew are optional.</p>
+        <p className="mt-0.5 text-sm text-muted">Area, date, start time, how filmed, depth and the video are required; the rest is optional.</p>
         <ol className="mt-2 flex gap-2 text-sm" aria-label="Steps">
           {["Details and files", "Analyzing", "Result"].map((s, i) => (
             <li key={s} aria-current={i === 0 ? "step" : undefined} className={`flex items-center gap-2 ${i === 0 ? "font-semibold text-brand" : "text-muted"}`}>
@@ -126,16 +138,21 @@ export default function UploadSurvey() {
               <Field label="Start time" error={errs.startTime} hint="When the recording started."><input type="time" className={inputCls} value={f.startTime} onChange={set("startTime")} /></Field>
               <Field label="How filmed" error={errs.filmedMethod}><select className={inputCls} value={f.filmedMethod} onChange={set("filmedMethod")}><option value="">Choose one</option>
                 {Object.entries(FILMED).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+              <Field label="Depth (m)" error={errs.depth} hint={area ? `This area: ${area.depthMin} to ${area.depthMax} m.` : "Depth at which the video was filmed."}>
+                <input inputMode="decimal" className={inputCls} value={f.depth} onChange={set("depth")} /></Field>
+              <Field label="Camera model" error={errs.cameraModel}><input className={inputCls} value={f.cameraModel} maxLength={60} onChange={set("cameraModel")} /></Field>
               {!volunteer && <Field label="Who recorded the video" error={errs.sourceKind}>
                 <select className={inputCls} value={f.sourceKind} onChange={set("sourceKind")}>{SOURCES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}</select></Field>}
               {!volunteer && f.sourceKind !== "sbps" && <Field label="Reported by" error={errs.reporter} hint="Name of the volunteer or group."><input className={inputCls} value={f.reporter} onChange={set("reporter")} /></Field>}
               <Field label="Secchi depth (m)" error={errs.secchi}><input inputMode="decimal" className={inputCls} value={f.secchi} onChange={set("secchi")} /></Field>
               <Field label="Horizontal visibility (m)" error={errs.visibility}><input inputMode="decimal" className={inputCls} value={f.visibility} onChange={set("visibility")} /></Field>
-              <Field label="Reef depth, shallowest (m)" error={errs.depthMin}><input inputMode="decimal" className={inputCls} value={f.depthMin} onChange={set("depthMin")} /></Field>
-              <Field label="Reef depth, deepest (m)" error={errs.depthMax}><input inputMode="decimal" className={inputCls} value={f.depthMax} onChange={set("depthMax")} /></Field>
+              <Field label="Reef depth range, shallowest (m)" error={errs.depthMin}><input inputMode="decimal" className={inputCls} value={f.depthMin} onChange={set("depthMin")} /></Field>
+              <Field label="Reef depth range, deepest (m)" error={errs.depthMax}><input inputMode="decimal" className={inputCls} value={f.depthMax} onChange={set("depthMax")} /></Field>
               <Field label="Planned number of sections" error={errs.sections} hint={sectionM && f.positionSource === "gpx" ? `Each section is 100 m², about ${Math.round(sectionM)} m of track at this preset.` : undefined}>
                 <input inputMode="numeric" className={inputCls} value={f.sections} onChange={set("sections")} /></Field>
               <Field label="Survey crew" error={errs.crew} hint="Separate names with commas."><input className={inputCls} value={f.crew} onChange={set("crew")} /></Field>
+              <div className="sm:col-span-2"><Field label="Note" error={errs.note} hint="Describes the location when there is no better position.">
+                <input className={inputCls} value={f.note} maxLength={300} onChange={set("note")} /></Field></div>
             </div>
           </section>
 
@@ -178,6 +195,11 @@ export default function UploadSurvey() {
                   <select className={inputCls} value={f.presetId} onChange={set("presetId")}><option value="">No preset</option>{active.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
               </div>
             )}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Start point (latitude, longitude)" error={errs.startPoint} hint="Optional. Checked against the area outline."><input className={inputCls} value={f.startPoint} placeholder="5.86, 124.98" onChange={set("startPoint")} /></Field>
+              <Field label="End point (latitude, longitude)" error={errs.endPoint} hint={f.positionSource === "none" ? "With both points, the straight line between them is the path length." : undefined}>
+                <input className={inputCls} value={f.endPoint} placeholder="5.86, 124.98" onChange={set("endPoint")} /></Field>
+            </div>
             {f.positionSource === "length" && <div className="max-w-xs"><Field label="Path length (m)" error={errs.pathLength} hint="Measured from a marked transect or a map."><input inputMode="decimal" className={inputCls} value={f.pathLength} onChange={set("pathLength")} /></Field></div>}
           </section>
         </div>
@@ -188,6 +210,10 @@ export default function UploadSurvey() {
             <div className="mt-2"><TierBadge tier={tier.tier} /></div>
             <p className="mt-3 text-sm">{TIER_TEXT[tier.tier]}</p>
             <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted">{tier.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+            {pathLengthM && pathSource && <p className="mt-3 text-sm">Path length {Math.round(pathLengthM).toLocaleString()} m, from {PATH_SOURCE[pathSource].toLowerCase()}.</p>}
+            {speed && <p className="mt-1 text-sm">Mean speed {speedText(speed)}.</p>}
+            {flags.length > 0 && <div className="mt-3 border-t border-line pt-3 text-sm"><b>Flagged for the analyst:</b>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-amber-800">{flags.map((x) => <li key={x}>{x}</li>)}</ul></div>}
             {tier.raise && <p className="mt-3 border-t border-line pt-3 text-sm"><b>To improve:</b> {tier.raise}</p>}
           </section>
           <div className="flex flex-col gap-2">

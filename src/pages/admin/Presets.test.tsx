@@ -33,3 +33,14 @@ test("edit keeps the id and can make a preset inactive", () => {
   expect(presets()[0]).toMatchObject({ id: "p1", swathM: 2.5, active: false });
   expect(screen.getByText("Inactive")).toBeTruthy();
 });
+
+test("a wide swath range is saved with a recalibration warning (UC-17 4b)", () => {
+  render(<Presets />);
+  expect(within(screen.getByText("Tow height 2.0 m").closest("tr")!).getByText(/recalibrate/)).toBeTruthy(); // 0.2 of 2.8 m
+  fireEvent.click(screen.getByRole("button", { name: "Edit Tow height 1.5 m" }));
+  type(/^Range of/, "0.3");
+  expect(screen.getByText(/more than 5% of the swath width \(15%\)/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Save preset" }));
+  expect(presets()[0].swathRangeM).toBe(0.3);
+  expect(screen.getByRole("status").textContent).toMatch(/saved\. .*recalibrate/);
+});
