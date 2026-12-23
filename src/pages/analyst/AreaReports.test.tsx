@@ -53,3 +53,13 @@ test("with no survey reports the page says so", () => {
   mount();
   expect(screen.getByText(/No survey reports yet/)).toBeTruthy();
 });
+
+test("an area report saved before the revised method (one level, Density Only allowed) still opens", async () => {
+  const old = { id: "ar-old", areaId: "a6", from: "2026-11-01", to: "2026-11-30", by: "analyst1", at: "2026-11-30T00:00:00.000Z",
+    header: [["Area", "Site F (demo)"]], result: [["Site level", "Density Only (Surveyed Area Below Minimum)"], ["COTS per tow segment (T), pooled", "0.67"]],
+    evidence: [["Survey"], ["sv11"]], rollups: [["Surveys", "1"]], site: { level: "density_only", density: 0.03 } };
+  localStorage.setItem("cw_area_reports", JSON.stringify([old]));
+  render(<AuthProvider><MemoryRouter initialEntries={["/reports/ar-old"]}><Routes><Route path="/reports/:rid" element={<AreaReportView />} /></Routes></MemoryRouter></AuthProvider>);
+  expect(await screen.findByText("Density Only (Surveyed Area Below Minimum)")).toBeTruthy();
+  expect(screen.getByText("0.67")).toBeTruthy();
+});

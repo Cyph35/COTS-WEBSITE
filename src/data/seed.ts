@@ -64,11 +64,12 @@ export interface Survey {
   frames?: Frame[]; // Draft frames, saved once Draft is opened
   report?: { by: string; at: string; rows?: [string, string][] }; // PDF and CSV generated; tier A becomes Official
   review?: { by: string; at: string; decision: "Approved" | "Rejected"; remarks: string };
-  segments?: number[]; // tier A: COTS in each complete 2,000 m2 tow segment; cots minus their sum = the leftover piece
+  segments?: number[]; // tier A: COTS in each complete 2,000 m2 tow segment, shown for review; the level uses cots and areaM2
   pathM?: number; // tier B: path length only (no area, density or level)
 }
 export const SURVEYS: Survey[] = [
-  // Tier A demo surveys give one site per level: a1 Severe, a2 Established, a3 Potential, a4 No Outbreak, a5 No COTS, a6 Density Only.
+  // Tier A demo level ranges (95% interval of the pooled count, per tow): a1 Established to Severe, a2 Potential to Severe,
+  // a3 and a4 No Outbreak to Established, a5 No COTS Observed to Established, a6 No Outbreak to Severe (small area, wide range).
   { id: "sv01", areaId: "a1", date: "2026-11-21", tier: "A", status: "Official", cots: 14, areaM2: 16600, segments: [3, 1, 0, 2, 4, 1, 0, 2], minutes: 38, source: "sbps", reporter: "Analyst (demo)", review: { by: "analyst1", at: "2026-11-21T06:00:00.000Z", decision: "Approved", remarks: "" }, report: { by: "analyst1", at: "2026-11-21T16:00:00.000Z" } },
   { id: "sv02", areaId: "a1", date: "2026-10-18", tier: "A", status: "Official", cots: 5, areaM2: 12000, segments: [1, 0, 2, 1, 0, 1], minutes: 35, source: "sbps", reporter: "Analyst (demo)", review: { by: "analyst1", at: "2026-10-18T06:00:00.000Z", decision: "Approved", remarks: "" }, report: { by: "analyst1", at: "2026-10-18T16:00:00.000Z" } },
   { id: "sv03", areaId: "a2", date: "2026-11-18", tier: "A", status: "Official", cots: 6, areaM2: 24000, segments: [0, 1, 0, 0, 1, 2, 0, 0, 1, 0, 0, 1], minutes: 30, source: "sbps", reporter: "Analyst (demo)", review: { by: "analyst1", at: "2026-11-18T06:00:00.000Z", decision: "Approved", remarks: "" }, report: { by: "analyst1", at: "2026-11-18T16:00:00.000Z" } },

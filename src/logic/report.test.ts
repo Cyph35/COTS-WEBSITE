@@ -11,8 +11,11 @@ test("tier A report: count, area, density, per-tow T, site level, rank and thres
   expect(get(r, "COTS counted")).toBe("14");
   expect(get(r, "Surveyed area (m²)")).toBe("16600");
   expect(get(r, "Density (COTS per 100 m²)")).toBe("0.08");
-  expect(get(r, "This survey: COTS per tow segment (T)")).toBe("1.63");
-  expect(get(r, "Site level")).toBe("Severe Outbreak");
+  expect(get(r, "This survey: COTS per tow (T)")).toBe("1.69"); // 14 × 2,000 ÷ 16,600
+  expect(get(r, "Site level")).toBe("Established Outbreak to Severe Outbreak"); // a1 pooled: 19 COTS in 28,600 m²
+  expect(get(r, "Site COTS and surveyed area, pooled")).toBe("19 COTS in 28600 m²");
+  expect(get(r, "Site COTS per tow (T)")).toMatch(/^1\.33 \(95% range 0\.80 to 2\.07\)$/);
+  expect(get(r, "Site apparent density (COTS per ha)")).toMatch(/^6\.64 \(95% interval of the count 4\.00 to 10\.4\)$/);
   expect(get(r, "Removal priority rank (%)")).toMatch(/^\d+$/);
   expect(get(r, "Threshold set")).toBe(AIMS_2024.name);
   expect(get(r, "Verification")).toBe("Official");
@@ -23,7 +26,7 @@ test("tier B report shows count and path length and leaves area, density, level 
   const r = surveyReport(sv04, SURVEYS, AIMS_2024, today);
   expect(get(r, "COTS counted")).toBe("19");
   expect(get(r, "Path length (m)")).toBe("1650");
-  for (const k of ["Surveyed area (m²)", "Density (COTS per 100 m²)", "This survey: COTS per tow segment (T)", "Site level", "Removal priority rank (%)"]) expect(get(r, k)).toBe("");
+  for (const k of ["Surveyed area (m²)", "Density (COTS per 100 m²)", "This survey: COTS per tow (T)", "Site level", "Site COTS per tow (T)", "Site apparent density (COTS per ha)", "Removal priority rank (%)", "COTS per minute of footage"]) expect(get(r, k)).toBe("");
   expect(get(r, "Verification")).toBe("Approved, unverified (tier B)");
 });
 
@@ -36,4 +39,17 @@ test("reviewer and remarks appear when present", () => {
   const r = surveyReport(s, SURVEYS, AIMS_2024, today);
   expect(get(r, "Approved by")).toBe("analyst2");
   expect(get(r, "Remarks")).toBe("ok");
+});
+
+test("tier C report: COTS per minute of footage only, no density, level or rank", () => {
+  const sv06 = SURVEYS.find((s) => s.id === "sv06")!; // 11 COTS in 14 minutes
+  const r = surveyReport(sv06, SURVEYS, AIMS_2024, today);
+  expect(get(r, "COTS per minute of footage")).toBe("0.79");
+  for (const k of ["Surveyed area (m²)", "Density (COTS per 100 m²)", "Site level", "Removal priority rank (%)"]) expect(get(r, k)).toBe("");
+});
+
+test("D2: an Approved (not yet Official) tier A survey already counts toward the site range", () => {
+  const sv08 = { ...SURVEYS.find((s) => s.id === "sv08")!, status: "Approved" as const };
+  const all = SURVEYS.map((s) => (s.id === "sv08" ? sv08 : s));
+  expect(get(surveyReport(sv08, all, AIMS_2024, today), "Site COTS and surveyed area, pooled")).toBe("10 COTS in 50900 m²");
 });

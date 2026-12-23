@@ -20,3 +20,19 @@ test("invalid values are shown and nothing is saved", () => {
   expect(screen.getAllByRole("alert").length).toBeGreaterThanOrEqual(2);
   expect(getSettings().limits).toEqual([0.1, 0.22, 1]);
 });
+
+test("no minimum area or segment field; both are fixed and stated", () => {
+  render(<Settings />);
+  expect(screen.queryByLabelText(/Minimum area/)).toBeNull();
+  expect(screen.queryByLabelText(/Tow segment/)).toBeNull();
+  expect(screen.getByText(/one tow segment is 2,000 m², and the level range is the 95% interval/)).toBeTruthy();
+});
+
+test("settings saved by an older version, with segment and minimum area keys, still load and save", () => {
+  localStorage.setItem("cw_settings", JSON.stringify({ name: "SBPS 2026", limits: [0.11, 0.22, 1], segmentM2: 2000, minAreaM2: 20000, minSites: 6, period: null }));
+  render(<Settings />);
+  expect((screen.getByLabelText(/^Threshold set name/) as HTMLInputElement).value).toBe("SBPS 2026");
+  fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+  expect(screen.getByRole("status").textContent).toMatch(/Saved/);
+  expect(getSettings()).toEqual({ name: "SBPS 2026", limits: [0.11, 0.22, 1], minSites: 6, period: null });
+});

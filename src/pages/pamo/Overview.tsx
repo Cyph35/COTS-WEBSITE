@@ -2,8 +2,8 @@ import { useMemo } from "react";
 import { areas, getSettings, loadDemoData, surveys } from "../../store";
 import { DemoButton } from "../../ui";
 import { areaStats } from "../../logic/siteStats";
-import { LEVELS, LEVEL_COLOR, LevelBadge, TierBadge } from "../../levelStyle";
-import type { LevelKey } from "../../logic/levels";
+import { LEVELS, LEVEL_COLOR, LevelBadge, TierBadge, rangeLabel } from "../../levelStyle";
+import { sig, type LevelKey } from "../../logic/levels";
 import LevelMap from "../../LevelMap";
 import SiteTable from "../../SiteTable";
 
@@ -16,8 +16,12 @@ export default function Overview() {
   const AREAS = useMemo(areas, []);
   const stats = useMemo(() => areaStats(AREAS, SURVEYS, set), [AREAS, SURVEYS, set]);
   const levelled = stats.filter((s) => s.density !== undefined).sort((a, b) => b.density! - a.density!);
-  const attention = levelled.filter((s) => s.level === "severe" || s.level === "established");
-  const count = (k: LevelKey) => stats.filter((s) => s.level === k).length;
+  // Needs attention and the map use the upper end of the range: a small sample that could be an outbreak is checked.
+  const attention = levelled.filter((s) => s.range!.high === "severe" || s.range!.high === "established");
+  // Areas grouped by their estimated range, worst upper end first, then worst lower end.
+  const order = (k: LevelKey) => SHOWN.indexOf(k);
+  const ranges = [...new Set([...levelled].sort((a, b) => order(a.range!.high) - order(b.range!.high) || order(a.range!.low) - order(b.range!.low) || b.density! - a.density!)
+    .map((s) => rangeLabel(s.range!)))].map((label) => ({ label, sites: levelled.filter((s) => rangeLabel(s.range!) === label) }));
   const pending = SURVEYS.filter((s) => s.status === "Pending Review").length;
   const cots = SURVEYS.filter((s) => s.status !== "Rejected").reduce((n, s) => n + s.cots, 0);
   const recent = [...SURVEYS].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
@@ -27,7 +31,7 @@ export default function Overview() {
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <div><h1 className="text-xl font-semibold">Overview</h1>
-        <p className="mt-0.5 text-sm text-muted">AIMS-referenced screening levels (threshold set: {set.name}) from Official (approved) tier A surveys only. Not corrected for detectability; outbreak decisions stay with SBPS analysts.</p></div>
+        <p className="mt-0.5 text-sm text-muted">AIMS-referenced screening levels (threshold set: {set.name}) from approved tier A surveys only, as a range from the 95% interval of the count. Not corrected for detectability; outbreak decisions stay with SBPS analysts.</p></div>
       {!SURVEYS.length && <div className="card flex flex-wrap items-center justify-between gap-3 p-5"><p className="text-sm text-muted">No surveys yet. Load the demo areas, presets and surveys to show the dashboard.</p>
         <DemoButton onClick={() => { loadDemoData(); location.reload(); }}>Load demo data</DemoButton></div>}
 
@@ -40,25 +44,27 @@ export default function Overview() {
           <div className="border-b border-line px-5 py-3"><h2 className="font-semibold">Survey areas</h2></div>
           <LevelMap stats={stats} />
           <ul className="flex flex-wrap gap-x-5 gap-y-1 border-t border-line px-5 py-2.5 text-xs text-muted">
-            {[...SHOWN, "density_only" as const].map((k) => (<li key={k} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: LEVEL_COLOR[k] }} />{LEVELS[k].label}</li>))}
-            <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: LEVEL_COLOR.none_data }} />No official level yet</li>
+            <li>Colour: upper end of the estimated range.</li>
+            {SHOWN.map((k) => (<li key={k} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: LEVEL_COLOR[k] }} />{LEVELS[k].label}</li>))}
+            <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: LEVEL_COLOR.none_data }} />No level yet</li>
           </ul>
         </section>
         <div className="space-y-6">
           <section className="card">
-            <div className="border-b border-line px-5 py-3"><h2 className="font-semibold">Areas by level</h2></div>
+            <div className="border-b border-line px-5 py-3"><h2 className="font-semibold">Areas by estimated level range</h2></div>
             <ul className="divide-y divide-line">
-              {SHOWN.map((k) => (
-                <li key={k} className="flex items-center justify-between px-5 py-2.5"><LevelBadge level={k} /><span className="num font-semibold">{count(k)}</span></li>))}
+              {!ranges.length && <li className="px-5 py-3 text-sm text-muted">No area has an approved tier A survey yet.</li>}
+              {ranges.map(({ label, sites: [first, ...rest] }) => (
+                <li key={label} className="flex items-center justify-between gap-3 px-5 py-2.5"><LevelBadge level={first.range!.low} to={first.range!.high} /><span className="num font-semibold">{1 + rest.length}</span></li>))}
             </ul>
           </section>
           <section className="card">
             <div className="border-b border-line px-5 py-3"><h2 className="font-semibold">Needs attention</h2></div>
             <ul className="divide-y divide-line">
-              {attention.length === 0 && <li className="px-5 py-3 text-sm text-muted">No area is at Established or Severe Outbreak.</li>}
+              {attention.length === 0 && <li className="px-5 py-3 text-sm text-muted">No area has a range reaching Established or Severe Outbreak.</li>}
               {attention.map((s) => (<li key={s.area.id} className="px-5 py-3">
-                <div className="flex items-center justify-between gap-2"><span className="font-medium">{s.area.name}</span><span className="num text-sm">{s.T!.toFixed(2)} per tow</span></div>
-                <div className="mt-0.5 flex items-center justify-between text-sm text-muted"><LevelBadge level={s.level!} /><span>{s.area.municipality}</span></div>
+                <div className="flex items-center justify-between gap-2"><span className="font-medium">{s.area.name}</span><span className="num whitespace-nowrap text-sm">{sig(s.range!.perTow)} per tow</span></div>
+                <div className="mt-0.5 flex items-center justify-between text-sm text-muted"><LevelBadge level={s.range!.low} to={s.range!.high} /><span>{s.area.municipality}</span></div>
               </li>))}
             </ul>
           </section>
@@ -67,7 +73,7 @@ export default function Overview() {
 
       <section className="card">
         <div className="border-b border-line px-5 py-3"><h2 className="font-semibold">Site ranking</h2>
-          <p className="text-sm text-muted">Removal priority rank, highest density first, as place and percentile: P = (B + 0.5E) ÷ n × 100, shown with {set.minSites} or more ranked sites. A level needs {set.minAreaM2.toLocaleString()} m² of complete tow segments.</p></div>
+          <p className="text-sm text-muted">Removal priority rank, highest density first, as place and percentile: P = (B + 0.5E) ÷ n × 100, shown with {set.minSites} or more ranked sites. The level range comes from the count and the whole surveyed area (count × 2,000 m² ÷ area per tow); a small area gives a wide range.</p></div>
         <SiteTable stats={stats} />
       </section>
 

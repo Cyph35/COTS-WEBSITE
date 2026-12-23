@@ -7,9 +7,9 @@ import type { Role, Survey } from "../data/seed";
 
 const btn = "h-9 rounded-md border border-slate-300 px-3 text-sm font-medium hover:bg-slate-50";
 
-// Site level and rank pool other people's surveys; a volunteer sees only their own (Table 33).
-const POOLED = ["Site level", "Removal priority rank (%)"];
-const rowsFor = (s: Survey, role?: Role) => (s.report?.rows ?? surveyReport(s, surveys(), getSettings(), new Date(), areas())).filter(([k]) => role !== "volunteer" || !POOLED.includes(k));
+// Site rows (level range, pooled count, per tow, per ha) and rank pool other people's surveys; a volunteer sees only their own (Table 33).
+const pooled = (k: string) => k.startsWith("Site ") || k === "Removal priority rank (%)";
+const rowsFor = (s: Survey, role?: Role) => (s.report?.rows ?? surveyReport(s, surveys(), getSettings(), new Date(), areas())).filter(([k]) => role !== "volunteer" || !pooled(k));
 
 export function downloadCsv(s: Survey, role?: Role) {
   const rows = rowsFor(s, role);
@@ -48,7 +48,8 @@ export default function ReportPage() {
   const r = Object.fromEntries(rows) as Record<string, string | undefined>;
   const cots = Number(r["COTS counted"] ?? s.cots), m2 = Number(r["Surveyed area (m²)"]) || 0;
   const d = m2 ? (cots / m2) * 100 : undefined;
-  const level = r["Site level"];
+  const level = r["Site level"]; // a range, or one level in reports saved before the revised method
+  const perMin = r["COTS per minute of footage"];
   const [genAt, genBy] = (r["Report generated"] ?? "").split(" by ");
   const has = (k: string) => k in r; // a volunteer's copy leaves out the pooled site level and rank
   const h2 = "font-serif text-2xl";
@@ -63,20 +64,25 @@ export default function ReportPage() {
         <header className="space-y-3">
           <h1 className="font-serif text-3xl leading-tight sm:text-4xl">Crown-of-Thorns Starfish (COTS) Survey Report</h1>
           <p className="text-sm"><b>{BRAND.app}</b> · Report no. {s.id} · Survey date: {day(r["Date"] ?? s.date)} · Demo data</p>
-          <p>{r["Area"]} {level ? <>is rated <b>{level}</b>: </> : "· "}{cots} COTS {cots === 1 ? "was" : "were"} counted
-            {d !== undefined ? <> across {num(String(m2))} m², a density of {d.toFixed(3)} per 100 m².</> : <>. Tier {r["Tier"]}: {r["Verification"]?.toLowerCase()}; no density or level.</>}</p>
+          <p>{r["Area"]} {level ? <>has an estimated level of <b>{level}</b>: </> : "· "}{cots} COTS {cots === 1 ? "was" : "were"} counted
+            {d !== undefined ? <> across {num(String(m2))} m², a density of {d.toFixed(3)} per 100 m².</> : <>{perMin ? `, ${perMin} per minute of footage` : ""}. Tier {r["Tier"]}: {r["Verification"]?.toLowerCase()}; no density or level.</>}</p>
         </header>
         <section className="space-y-4"><h2 className={h2}>1. Key findings</h2>
           <Table n={1} title="Survey result and site rating" head={["Indicator", "Result"]} rows={[
             ["Area", r["Area"] ?? ""], ["COTS counted", String(cots)],
             ["COTS density", d !== undefined ? `${d.toFixed(3)} per 100 m² (${(d * 100).toFixed(2)} per hectare)` : ""],
             ...(has("Site level") ? [["Site level", level ?? "", true] as [string, string, boolean]] : []),
+            ...(r["Site apparent density (COTS per ha)"] ? [["Site apparent density per hectare", r["Site apparent density (COTS per ha)"] ?? ""] as [string, string]] : []),
+            ...(perMin ? [["COTS per minute of footage", perMin] as [string, string]] : []),
           ]} /></section>
         <section className="space-y-4"><h2 className={h2}>2. Supporting survey data</h2>
           <Table n={2} title="Measurements and basis of the rating" head={["Measure", "Value"]} rows={[
             ["Survey date", day(r["Date"] ?? s.date)], ["Survey tier", r["Tier"] ?? ""],
             ["Surveyed area", m2 ? `${num(String(m2))} m²` : ""], ["Path length", r["Path length (m)"] ? `${num(r["Path length (m)"])} m` : ""],
-            ["COTS per tow segment (T)", r["This survey: COTS per tow segment (T)"] ?? ""],
+            // Reports saved before the revised method used the mean per complete tow segment.
+            ...(r["This survey: COTS per tow segment (T)"] ? [["COTS per tow segment (T)", r["This survey: COTS per tow segment (T)"]] as [string, string]]
+              : [["COTS per tow, this survey (T)", r["This survey: COTS per tow (T)"] ?? ""] as [string, string]]),
+            ...(r["Site COTS per tow (T)"] ? [["Site COTS and surveyed area", r["Site COTS and surveyed area, pooled"] ?? ""], ["Site COTS per tow (T)", r["Site COTS per tow (T)"] ?? ""]] as [string, string][] : []),
             ...(has("Removal priority rank (%)") ? [["Removal priority rank", r["Removal priority rank (%)"] ? `${r["Removal priority rank (%)"]}%` : ""] as [string, string]] : []),
             ["Threshold set", (r["Threshold set"] ?? "").replace(": system default threshold set", ", system default")],
           ]} /></section>
@@ -86,7 +92,7 @@ export default function ReportPage() {
             ["Approved by", r["Approved by"] ?? ""], ["Approved at", r["Approved at"] ? stamp(r["Approved at"]) : ""],
             ["Remarks", r["Remarks"] || "None"], ["Report generated", genAt ? `${stamp(genAt)}, by ${genBy}` : ""],
           ]} />
-          <p><b>Note.</b> Site levels are density-based indicators from the threshold set in Table 2. Confirming an outbreak and deciding on a response remain with SBPS analysts. Tier B and C reports are approved but unverified, and are never ranked.</p>
+          <p><b>Note.</b> The site level is an AIMS-referenced screening range from the threshold set in Table 2: the 95% interval of the pooled count of approved tier A surveys, as COTS per tow (count × 2,000 m² ÷ area). Densities are apparent, not corrected for detectability. Confirming an outbreak and deciding on a response remain with SBPS analysts. Tier B and C reports are approved but unverified, and are never ranked.</p>
         </section>
       </article>
     </div>

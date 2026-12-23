@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { LEVELS, LEVEL_COLOR } from "./levelStyle";
+import { LEVEL_COLOR, rangeLabel } from "./levelStyle";
 import type { AreaStat } from "./logic/siteStats";
 import { addFocus } from "./focusMap";
 
@@ -28,6 +28,9 @@ export function addBasemap(map: L.Map, isDead: () => boolean): L.Control.Attribu
   return attribution;
 }
 
+/** Map colour key: the upper end of the range, so a small sample that could be an outbreak stands out. */
+export const mapLevel = (s: AreaStat) => s.range?.high ?? "none_data";
+
 export default function LevelMap({ stats }: { stats: AreaStat[] }) {
   const el = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -42,12 +45,12 @@ export default function LevelMap({ stats }: { stats: AreaStat[] }) {
     const areasLayer = L.layerGroup().addTo(map);
     const showNames = () => marks.forEach((m) => (map.getZoom() >= 10 ? m.openTooltip() : m.closeTooltip()));
     stats.forEach((s) => {
-      const key = s.level ?? "none_data";
+      const key = mapLevel(s); // the popup names both ends
       if (s.area.polygon && s.area.polygon.length >= 3) L.polygon(s.area.polygon, { color: LEVEL_COLOR[key], weight: 2, fillColor: LEVEL_COLOR[key], fillOpacity: 0.25, interactive: false }).addTo(areasLayer);
-      const m = L.circleMarker([s.area.lat, s.area.lng], { radius: s.level === "severe" || s.level === "established" ? 10 : 8, color: "#fff", weight: 2, fillColor: LEVEL_COLOR[key], fillOpacity: 1 }).addTo(areasLayer);
+      const m = L.circleMarker([s.area.lat, s.area.lng], { radius: key === "severe" || key === "established" ? 10 : 8, color: "#fff", weight: 2, fillColor: LEVEL_COLOR[key], fillOpacity: 1 }).addTo(areasLayer);
       marks.push(m);
       m.bindTooltip(esc(s.area.name), { direction: "right", offset: [10, 0], className: "map-label" });
-      const label = s.level ? LEVELS[s.level].label : "No official level yet";
+      const label = s.range ? rangeLabel(s.range) : "No level yet";
       m.bindPopup(`<b>${esc(s.area.name)}</b><br>${esc(s.area.municipality)} · ${label}${s.density !== undefined ? `<br>${s.density.toFixed(2)} COTS / 100 m²` : ""}`);
     });
     map.on("zoomend", showNames);
@@ -56,5 +59,5 @@ export default function LevelMap({ stats }: { stats: AreaStat[] }) {
     showNames();
     return () => { dead = true; map.remove(); };
   }, [stats]);
-  return <div ref={el} className="min-h-80 w-full flex-1 lg:min-h-[32rem]" role="img" aria-label="Map of the focus area and survey areas coloured by outbreak level" />;
+  return <div ref={el} className="min-h-80 w-full flex-1 lg:min-h-[32rem]" role="img" aria-label="Map of the focus area and survey areas coloured by the upper end of the estimated level range" />;
 }

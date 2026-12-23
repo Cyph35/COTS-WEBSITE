@@ -5,6 +5,7 @@ import { BRAND } from "../../branding";
 import LevelMap from "../../LevelMap";
 import { areaReportRows, type AreaReport } from "../../logic/areaReport";
 import { csvTable } from "../../logic/report";
+import type { LevelRange } from "../../logic/levels";
 import { areaStats } from "../../logic/siteStats";
 import { areaReports, areas, generateAreaReport, getSettings, surveys, users } from "../../store";
 import { Field, inputCls, DemoButton } from "../../ui";
@@ -90,7 +91,13 @@ export function AreaReportView() {
   const analyst = useAuth().user?.role === "analyst";
   const r = useMemo(() => areaReports().find((x) => x.id === rid), [rid]);
   // Drawn from the snapshot, never from today's surveys or settings.
-  const map = useMemo(() => r ? areaStats(areas().filter((a) => a.id === r.areaId), [], getSettings()).map((x) => ({ ...x, ...r.site })) : [], [r]);
+  // An older snapshot holds one level (or Density Only, which now has no colour); it is drawn as a range with both ends equal.
+  const map = useMemo(() => {
+    if (!r) return [];
+    const { range, density, level } = r.site;
+    const old = level && level !== "density_only" ? { low: level, high: level } as LevelRange : undefined;
+    return areaStats(areas().filter((a) => a.id === r.areaId), [], getSettings()).map((x) => ({ ...x, density, range: range ?? old }));
+  }, [r]);
   if (!r) return <p>Area report not found. <Link className="text-brand underline" to="/reports">Back to reports</Link></p>;
   const preparer = users().find((u) => u.username === r.by)?.name ?? r.by;
   return (
@@ -106,7 +113,7 @@ export function AreaReportView() {
         <Pairs rows={r.header.slice(1)} label="Report details" />
         <div className="overflow-hidden rounded-md border border-line print:[&_.leaflet-control-zoom]:hidden print:[print-color-adjust:exact]"><LevelMap stats={map} /></div>
         <section className="space-y-1"><h2 className="font-semibold">Result</h2><Pairs rows={r.result} label="Result" />
-          <p className="text-xs text-muted">From Official tier A surveys only. The evidence and roll-ups also list approved surveys that are not yet Official or are unverified.</p></section>
+          <p className="text-xs text-muted">From approved tier A surveys only, as a range from the 95% interval of the count. The evidence and roll-ups also list unverified tier B and C reports.</p></section>
         <section className="space-y-1"><h2 className="font-semibold">Evidence</h2>
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Evidence table"><table className="w-full text-sm">
             <caption className="sr-only">Surveys in this report</caption>

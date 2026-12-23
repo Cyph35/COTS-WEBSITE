@@ -9,7 +9,10 @@ test("collects Approved and Official surveys of the area in the period, with lev
   const r = buildAreaReport("a2", "2026-11-01", "2026-12-31", SURVEYS, AIMS_2024, "analyst1", now)!;
   expect(r.evidence.slice(1).map((row) => row[0])).toEqual(["sv03", "sv04"]);
   expect(get(r.header, "Period")).toBe("2026-11-01 to 2026-12-31");
-  expect(get(r.result, "Site level")).toBe("Established Outbreak");
+  expect(get(r.result, "Site level")).toBe("Potential Outbreak to Severe Outbreak"); // 6 COTS in 24,000 m²
+  expect(get(r.result, "COTS and surveyed area, tier A pooled")).toBe("6 COTS in 24000 m²");
+  expect(get(r.result, "COTS per tow (T), pooled")).toMatch(/^0\.50 \(95% range 0\.18 to 1\.09\)$/);
+  expect(r.site.range).toMatchObject({ low: "potential", high: "severe" });
   expect(get(r.result, "Removal priority rank (%)")).toMatch(/^\d+$/);
   expect(get(r.rollups, "Surveys")).toBe("2");
   expect(get(r.rollups, "Tier A / B / C")).toBe("1 / 1 / 0");

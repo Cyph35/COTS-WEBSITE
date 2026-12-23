@@ -10,21 +10,24 @@ const mount = () => render(<MemoryRouter><SiteLevels /></MemoryRouter>);
 const row = (name: string) => within(screen.getByRole("link", { name }).closest("tr")!);
 const fact = (term: string) => screen.getByText(term).nextElementSibling!.textContent;
 
-test("every site shows its level in words, density, area and rank position, highest density first", () => {
+test("every site shows its level range in words, density with its interval, area and rank position, highest density first", () => {
   mount();
   expect(screen.getAllByRole("link").map((l) => l.textContent)[0]).toBe("Site A (demo)");
   const a = row("Site A (demo)");
-  expect(a.getByText("Severe Outbreak")).toBeTruthy();
+  expect(a.getByText("Established Outbreak to Severe Outbreak")).toBeTruthy();
+  expect(a.getByText("6.6 (4.00 to 10.4)")).toBeTruthy(); // COTS per ha, 95% interval of the count
+  expect(a.getByText("1.33 (0.80 to 2.07)")).toBeTruthy(); // COTS per tow and its 95% range
   expect(a.getByText("0.066")).toBeTruthy(); // 19 COTS in 28,600 m²
   expect(a.getByText("28,600 m²")).toBeTruthy();
   expect(a.getByText("1 of 6 sites (percentile 92)")).toBeTruthy();
-  expect(row("Site F (demo)").getByText("Density Only (Surveyed Area Below Minimum)")).toBeTruthy();
+  expect(row("Site F (demo)").getByText("No Outbreak to Severe Outbreak")).toBeTruthy(); // 6,500 m²: no minimum area, a wide range
+  expect(screen.queryByText(/Density Only/)).toBeNull();
 });
 
 test("states the threshold set, period, sites ranked and ranked sites with no COTS", () => {
   mount();
   expect(fact("Threshold set")).toBe(AIMS_2024.name);
-  expect(fact("Comparison period")).toBe("All Official surveys up to today");
+  expect(fact("Comparison period")).toBe("All approved surveys up to today");
   expect(fact("Sites ranked")).toBe("6 of 6");
   expect(fact("Ranked sites with no COTS")).toBe("1");
   expect(screen.getByText(/not corrected for detectability/i)).toBeTruthy();
@@ -34,10 +37,10 @@ test("too few sites: no rank is shown, levels still are", () => {
   localStorage.setItem("cw_surveys", JSON.stringify(SURVEYS.filter((s) => s.areaId === "a1" || s.areaId === "a2")));
   mount();
   const a = row("Site A (demo)");
-  expect(a.getByText("Severe Outbreak")).toBeTruthy();
+  expect(a.getByText("Established Outbreak to Severe Outbreak")).toBeTruthy();
   expect(a.getByText("Rank Not Available (Insufficient Sites for Relative Ranking)")).toBeTruthy();
   expect(screen.queryByText(/of 2 sites/)).toBeNull();
-  expect(fact("Sites ranked")).toBe("0 of 6 (2 have Official surveys, 5 needed)");
+  expect(fact("Sites ranked")).toBe("0 of 6 (2 have approved surveys, 5 needed)");
 });
 
 test("marks a site whose Official survey was filmed in turbid water", () => {

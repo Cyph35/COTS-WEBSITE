@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from "react";
-import { AIMS_2024, validateSet, type ThresholdSet } from "../../logic/levels";
+import { AIMS_2024, CONFIDENCE, TOW_M2, validateSet, type ThresholdSet } from "../../logic/levels";
 import { getSettings, resetSettings, saveSettings } from "../../store";
 import { Field, inputCls } from "../../ui";
 
 // Level and rank settings (manuscript Section 3.5.3, Table 31). SBPS analysts only; the engine reads whatever set is saved here.
-type Form = { name: string; a: string; b: string; c: string; segmentM2: string; minAreaM2: string; minSites: string; from: string; to: string };
-const toForm = (s: ThresholdSet): Form => ({ name: s.name, a: String(s.limits[0]), b: String(s.limits[1]), c: String(s.limits[2]), segmentM2: String(s.segmentM2),
-  minAreaM2: String(s.minAreaM2), minSites: String(s.minSites), from: s.period?.from ?? "", to: s.period?.to ?? "" });
-const toSet = (f: Form): ThresholdSet => ({ name: f.name, limits: [Number(f.a), Number(f.b), Number(f.c)], segmentM2: Number(f.segmentM2), minAreaM2: Number(f.minAreaM2),
+type Form = { name: string; a: string; b: string; c: string; minSites: string; from: string; to: string };
+const toForm = (s: ThresholdSet): Form => ({ name: s.name, a: String(s.limits[0]), b: String(s.limits[1]), c: String(s.limits[2]),
+  minSites: String(s.minSites), from: s.period?.from ?? "", to: s.period?.to ?? "" });
+const toSet = (f: Form): ThresholdSet => ({ name: f.name, limits: [Number(f.a), Number(f.b), Number(f.c)],
   minSites: Number(f.minSites), period: f.from || f.to ? { from: f.from, to: f.to } : null });
 
 export default function Settings() {
@@ -43,10 +43,9 @@ export default function Settings() {
           {err.limits && <p role="alert" className="text-xs text-red-700">{err.limits}</p>}
         </fieldset>
 
-        <fieldset className="grid gap-4 sm:grid-cols-3"><legend className="mb-3 font-semibold">Area and ranking</legend>
-          {num("segmentM2", "Tow segment area (m²)", err.segmentM2, "One manta tow; default 2,000.")}
-          {num("minAreaM2", "Minimum area for a level (m²)", err.minAreaM2, "Complete segments; default 20,000.")}
-          {num("minSites", "Minimum sites for a rank", err.minSites, "At least 5.")}
+        <fieldset className="space-y-3"><legend className="font-semibold">Ranking</legend>
+          <div className="grid gap-4 sm:grid-cols-3">{num("minSites", "Minimum sites for a rank", err.minSites, "At least 5.")}</div>
+          <p className="text-sm text-muted">Fixed by the method, not settings: one tow segment is {TOW_M2.toLocaleString()} m², and the level range is the {CONFIDENCE * 100}% interval of the count. No minimum area is set.</p>
         </fieldset>
 
         <fieldset className="space-y-3"><legend className="font-semibold">Comparison period</legend>
