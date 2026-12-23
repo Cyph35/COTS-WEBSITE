@@ -1,12 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { initStore, saveSettings, setStatus, users } from "../../store";
-import { AIMS_2024 } from "../../logic/levels";
+import { AIMS_2024, withLimits } from "../../logic/levels";
 import AuditLog from "./AuditLog";
 
 beforeEach(async () => {
   localStorage.clear(); await initStore();
   localStorage.setItem("cw_user", "admin1"); setStatus(users().find((u) => u.username === "maria.santos")!.id, "approved");
-  localStorage.setItem("cw_user", "analyst1"); saveSettings({ ...AIMS_2024, name: "SBPS 2027", limits: [0.11, 0.22, 1] });
+  localStorage.setItem("cw_user", "analyst1"); saveSettings(withLimits({ ...AIMS_2024, name: "SBPS 2027" }, [0.11, 0.22, 1]));
 });
 
 test("shows every entry newest first and filters by action", () => {

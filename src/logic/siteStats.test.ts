@@ -1,13 +1,25 @@
 import { AREAS, SURVEYS, type Survey } from "../data/seed";
-import { AIMS_2024, type ThresholdSet } from "./levels";
+import { AIMS_2024, inUnit, sig, type ThresholdSet } from "./levels";
 import { areaStats } from "./siteStats";
 import { rangeLabel } from "../levelStyle";
 
 const stats = areaStats(AREAS, SURVEYS);
 const by = (id: string) => stats.find((r) => r.area.id === id)!;
 
-test("demo sites: level ranges from the pooled count and whole area of approved tier A surveys", () => {
-  expect(AREAS.map((a) => rangeLabel(by(a.id).range!))).toEqual([
+test("demo sites, Dumas (default): level ranges per ha from the pooled count and whole area of approved tier A surveys", () => {
+  expect(AREAS.map((a) => { const r = by(a.id).range!, [, lo, hi] = inUnit(r); return `${rangeLabel(r)} (${sig(lo)} to ${sig(hi)} per ha)`; })).toEqual([
+    "Non-outbreak (4.00 to 10.4 per ha)", // a1: 19 COTS in 28,600 m², 6.64 per ha
+    "Non-outbreak (0.92 to 5.44 per ha)", // a2: 6 in 24,000 m²
+    "Non-outbreak (0.12 to 3.61 per ha)", // a3: 2 in 20,000 m²
+    "Non-outbreak (0.010 to 2.24 per ha)", // a4: 1 in 24,900 m²
+    "No COTS Observed to Non-outbreak (0 to 1.68 per ha)", // a5: 0 in 22,000 m²
+    "Non-outbreak (0.37 to 11.1 per ha)", // a6: 2 in 6,500 m²
+  ]);
+  expect(by("a1").range!.unit).toBe("ha");
+});
+test("demo sites, AIMS: level ranges per tow", () => {
+  const aims = areaStats(AREAS, SURVEYS, AIMS_2024);
+  expect(aims.map((x) => rangeLabel(x.range!))).toEqual([
     "Established Outbreak to Severe Outbreak", // a1: 19 COTS in 28,600 m², 1.33 per tow
     "Potential Outbreak to Severe Outbreak", // a2: 6 in 24,000 m²
     "No Outbreak to Established Outbreak", // a3: 2 in 20,000 m², manuscript example

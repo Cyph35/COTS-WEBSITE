@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { SURVEYS } from "../data/seed";
-import { AIMS_2024 } from "../logic/levels";
+import { AIMS_2024, DUMAS_2020 } from "../logic/levels";
 import { initStore } from "../store";
 import SiteLevels from "./SiteLevels";
 
@@ -10,7 +10,19 @@ const mount = () => render(<MemoryRouter><SiteLevels /></MemoryRouter>);
 const row = (name: string) => within(screen.getByRole("link", { name }).closest("tr")!);
 const fact = (term: string) => screen.getByText(term).nextElementSibling!.textContent;
 
-test("every site shows its level range in words, density with its interval, area and rank position, highest density first", () => {
+test("Dumas (default): level range in words and density per ha with its interval; no per tow column", () => {
+  mount();
+  const a = row("Site A (demo)");
+  expect(a.getByText("Non-outbreak")).toBeTruthy();
+  expect(a.getByText("6.6 (4.00 to 10.4)")).toBeTruthy();
+  expect(a.queryByText("1.33 (0.80 to 2.07)")).toBeNull();
+  expect(screen.queryByRole("columnheader", { name: "COTS per tow (95%)" })).toBeNull();
+  expect(row("Site E (demo)").getByText("No COTS Observed to Non-outbreak")).toBeTruthy();
+  expect(row("Site E (demo)").getAllByRole("cell")).toHaveLength(8);
+});
+
+test("AIMS: every site shows its level range in words, density with its interval, area and rank position, highest density first", () => {
+  localStorage.setItem("cw_settings", JSON.stringify(AIMS_2024));
   mount();
   expect(screen.getAllByRole("link").map((l) => l.textContent)[0]).toBe("Site A (demo)");
   const a = row("Site A (demo)");
@@ -26,7 +38,9 @@ test("every site shows its level range in words, density with its interval, area
 
 test("states the threshold set, period, sites ranked and ranked sites with no COTS", () => {
   mount();
-  expect(fact("Threshold set")).toBe(AIMS_2024.name);
+  expect(fact("Threshold set")).toBe(DUMAS_2020.name);
+  expect(fact("Level unit")).toBe("COTS per ha");
+  expect(screen.queryByText(/AIMS-referenced/)).toBeNull();
   expect(fact("Comparison period")).toBe("All approved surveys up to today");
   expect(fact("Sites ranked")).toBe("6 of 6");
   expect(fact("Ranked sites with no COTS")).toBe("1");
@@ -37,7 +51,7 @@ test("too few sites: no rank is shown, levels still are", () => {
   localStorage.setItem("cw_surveys", JSON.stringify(SURVEYS.filter((s) => s.areaId === "a1" || s.areaId === "a2")));
   mount();
   const a = row("Site A (demo)");
-  expect(a.getByText("Established Outbreak to Severe Outbreak")).toBeTruthy();
+  expect(a.getByText("Non-outbreak")).toBeTruthy();
   expect(a.getByText("Rank Not Available (Insufficient Sites for Relative Ranking)")).toBeTruthy();
   expect(screen.queryByText(/of 2 sites/)).toBeNull();
   expect(fact("Sites ranked")).toBe("0 of 6 (2 have approved surveys, 5 needed)");

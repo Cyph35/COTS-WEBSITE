@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { LEVEL_COLOR, rangeLabel } from "./levelStyle";
+import { attentionKeys } from "./logic/levels";
+import { getSettings } from "./store";
 import type { AreaStat } from "./logic/siteStats";
 import { addFocus } from "./focusMap";
 
@@ -43,11 +45,12 @@ export default function LevelMap({ stats }: { stats: AreaStat[] }) {
 
     const marks: L.CircleMarker[] = [];
     const areasLayer = L.layerGroup().addTo(map);
+    const big: string[] = attentionKeys(getSettings()); // the Needs attention levels get a larger dot
     const showNames = () => marks.forEach((m) => (map.getZoom() >= 10 ? m.openTooltip() : m.closeTooltip()));
     stats.forEach((s) => {
       const key = mapLevel(s); // the popup names both ends
       if (s.area.polygon && s.area.polygon.length >= 3) L.polygon(s.area.polygon, { color: LEVEL_COLOR[key], weight: 2, fillColor: LEVEL_COLOR[key], fillOpacity: 0.25, interactive: false }).addTo(areasLayer);
-      const m = L.circleMarker([s.area.lat, s.area.lng], { radius: key === "severe" || key === "established" ? 10 : 8, color: "#fff", weight: 2, fillColor: LEVEL_COLOR[key], fillOpacity: 1 }).addTo(areasLayer);
+      const m = L.circleMarker([s.area.lat, s.area.lng], { radius: big.includes(key) ? 10 : 8, color: "#fff", weight: 2, fillColor: LEVEL_COLOR[key], fillOpacity: 1 }).addTo(areasLayer);
       marks.push(m);
       m.bindTooltip(esc(s.area.name), { direction: "right", offset: [10, 0], className: "map-label" });
       const label = s.range ? rangeLabel(s.range) : "No level yet";

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../auth";
 import { initStore, reviewSurvey } from "../store";
+import { AIMS_2024 } from "../logic/levels";
 import ReportPage from "./ReportPage";
 
 beforeEach(async () => { localStorage.clear(); await initStore(); localStorage.setItem("cw_user", "analyst1"); });
@@ -35,7 +36,24 @@ test("tier A report: density to 3 decimals, per hectare, level row and dates in 
   expect(screen.getByText(/28 November 2026, 12:00 AM \(PHT\), by analyst1/)).toBeTruthy();
 });
 
-test("a new tier A report stores the site range and shows it in Table 1 with the density interval", () => {
+test("Dumas (default): a new tier A report stores the range, set, unit and limits, per ha only", () => {
+  reviewSurvey("sv08", "Approved", "");
+  const saved = JSON.parse(localStorage.getItem("cw_surveys")!).find((s: { id: string }) => s.id === "sv08").report.rows as [string, string][];
+  expect(saved).toContainEqual(["Site level", "Non-outbreak"]); // a4: 10 COTS in 50,900 m², 0.94 to 3.6 per ha
+  expect(saved).toContainEqual(["Threshold set", "Dumas et al. (2020)"]);
+  expect(saved).toContainEqual(["Level unit", "COTS per ha"]);
+  expect(saved).toContainEqual(["Level limits", "Non-outbreak: above 0 to below 15; Potential outbreak: from 15 to 100; Confirmed outbreak: above 100"]);
+  expect(saved.map(([k]) => k)).not.toContain("Site COTS per tow (T)");
+  mount("sv08");
+  expect(screen.getByRole("rowheader", { name: "Site level" }).nextElementSibling!.textContent).toBe("Non-outbreak");
+  expect(screen.getByRole("rowheader", { name: "Site apparent density per hectare" }).nextElementSibling!.textContent).toMatch(/^1\.96 \(95% interval of the count 0\.94 to 3\.6\d\)$/);
+  expect(screen.getByRole("rowheader", { name: "Level limits" })).toBeTruthy();
+  expect(screen.queryByRole("rowheader", { name: /per tow/ })).toBeNull();
+  expect(screen.getByText(/as COTS per hectare \(count × 10,000 m² ÷ area\)/)).toBeTruthy();
+});
+
+test("AIMS: a new tier A report stores the site range and shows it in Table 1 with the density interval", () => {
+  localStorage.setItem("cw_settings", JSON.stringify(AIMS_2024));
   reviewSurvey("sv08", "Approved", ""); // D1: approval generates the report
   const saved = JSON.parse(localStorage.getItem("cw_surveys")!).find((s: { id: string }) => s.id === "sv08").report.rows as [string, string][];
   expect(saved).toContainEqual(["Site level", "Potential Outbreak to Established Outbreak"]); // a4: 10 COTS in 50,900 m², 0.19 to 0.72 per tow
@@ -54,6 +72,8 @@ test("a report saved before the revised method, with one level and the old per-s
   expect(screen.getByRole("rowheader", { name: "Site level" }).nextElementSibling!.textContent).toBe("Severe Outbreak");
   expect(screen.getByRole("rowheader", { name: "COTS per tow segment (T)" }).nextElementSibling!.textContent).toBe("1.63");
   expect(screen.queryByRole("rowheader", { name: "Site COTS per tow (T)" })).toBeNull();
+  expect(screen.queryByRole("rowheader", { name: "Level unit" })).toBeNull();
+  expect(screen.getByText(/an AIMS-referenced screening range/)).toBeTruthy(); // its own note, unchanged
 });
 
 test("tier C report shows COTS per minute of footage and no level", () => {

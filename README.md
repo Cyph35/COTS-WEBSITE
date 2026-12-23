@@ -1,6 +1,6 @@
 # COTS Watch (prototype)
 
-Website for **COTS on CAM**, a BSIT capstone project at MSU General Santos (team Holy 3nity). It counts crown-of-thorns starfish (COTS) in reef survey video, turns counts into density per 100 m² and infestation levels, and helps a protected area office decide where to remove starfish.
+Website for **COTS on CAM**, a BSIT capstone project at MSU General Santos (team Holy 3nity). It counts crown-of-thorns starfish (COTS) in reef survey video, turns counts into density per 100 m² and infestation levels (Dumas et al. 2020, per hectare, by default; AIMS 2024, per tow, selectable in Settings), and helps a protected area office decide where to remove starfish.
 
 **Live demo:** https://cyph35.github.io/COTS-WEBSITE/
 
@@ -53,7 +53,7 @@ Before you start: on the sign-in page, click **Restore demo data**.
 1. **Overview as PAMO** (`pamo1`)
    - The map shows the Sarangani Bay Protected Seascape, the bordering municipalities and the survey sites coloured by level.
    - Open the layers button (top right of the map): switch to **Satellite**, turn layers on and off.
-   - Point out the level counts, *Needs attention*, and the site ranking.
+   - Point out the level counts, *Needs attention*, and the site ranking. Levels use Dumas et al. (2020) per hectare: Non-outbreak below 15, Potential outbreak 15 to 100, Confirmed outbreak above 100 COTS per ha. Every demo site is Non-outbreak (a5: No COTS Observed to Non-outbreak), so *Needs attention* is empty.
 2. **Upload and process** (still `pamo1`)
    - **Upload survey** → **Fill demo form** → **Upload and analyze**.
    - On the survey page, **Simulate failure** first: the survey is **Failed** and shows the error. **Reprocess** puts it back to Processing (PAMO and analysts only; a volunteer sees the error but not the button).
@@ -64,7 +64,7 @@ Before you start: on the sign-in page, click **Restore demo data**.
    - Open **sv10** (tier B) → **Approve survey**: it gets its report but stays Approved, unverified. A rejected survey (remarks required) gets no report.
    - Open **sv06** (tier C): no density or level, only **COTS per minute of footage**.
    - Rule to mention: an analyst never approves a survey they uploaded or edited in Draft; the page then asks for another analyst.
-   - **Reports** → **Generate demo area report**. **Site levels** and **Settings** show the AIMS (2024) thresholds.
+   - **Reports** → **Generate demo area report**. **Site levels** and **Settings** show the active threshold set (Dumas et al. 2020 by team decision, pending the SBPS-PAMO consultation). In **Settings**, choose **AIMS (2024)** to show the per-tow levels (No Outbreak to Severe Outbreak); reports keep the set they were made with.
 4. **Administration** (`admin1`)
    - **Accounts**: approve `maria.santos`; **Add staff account** shows a one-time temporary password.
    - **Sites and areas**: edit an area; the map shows the seascape boundary while you draw.

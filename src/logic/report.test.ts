@@ -1,5 +1,5 @@
 import { SURVEYS, type Survey } from "../data/seed";
-import { AIMS_2024 } from "./levels";
+import { AIMS_2024, DUMAS_2020 } from "./levels";
 import { surveyReport, toCsv } from "./report";
 
 const today = new Date(2026, 11, 18);
@@ -19,6 +19,17 @@ test("tier A report: count, area, density, per-tow T, site level, rank and thres
   expect(get(r, "Removal priority rank (%)")).toMatch(/^\d+$/);
   expect(get(r, "Threshold set")).toBe(AIMS_2024.name);
   expect(get(r, "Verification")).toBe("Official");
+});
+
+test("Dumas: per ha site density and range, set, unit and limits; no per-tow rows", () => {
+  const r = surveyReport(SURVEYS.find((s) => s.id === "sv01")!, SURVEYS, DUMAS_2020, today);
+  expect(get(r, "Site level")).toBe("Non-outbreak");
+  expect(get(r, "Site apparent density (COTS per ha)")).toMatch(/^6\.64 \(95% interval of the count 4\.00 to 10\.4\)$/);
+  expect(get(r, "Threshold set")).toBe("Dumas et al. (2020)");
+  expect(get(r, "Level unit")).toBe("COTS per ha");
+  expect(get(r, "Level limits")).toBe("Non-outbreak: above 0 to below 15; Potential outbreak: from 15 to 100; Confirmed outbreak: above 100");
+  expect(r.map(([k]) => k).filter((k) => /per tow/.test(k))).toEqual([]);
+  expect(get(surveyReport(SURVEYS.find((s) => s.id === "sv01")!, SURVEYS, AIMS_2024, today), "Level unit")).toBe("COTS per tow");
 });
 
 test("tier B report shows count and path length and leaves area, density, level and rank empty (paper Test 1)", () => {

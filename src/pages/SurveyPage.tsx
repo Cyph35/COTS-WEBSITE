@@ -14,7 +14,7 @@ const btn = "h-9 rounded-md px-4 text-sm font-semibold";
 // Keyed by id, so moving to another survey starts with fresh state.
 // `provisional`: FR-09's provisional level range of an unreviewed tier A survey, from the level method (src/logic/levels.ts).
 // Default: the range from the automated count, computed now and never stored (manuscript 3.5.3, rule four).
-const unreviewed = (s: SurveyRow) => { const r = provisionalRange(s, getSettings()); return r && <LevelBadge level={r.low} to={r.high} />; };
+const unreviewed = (s: SurveyRow) => { const r = provisionalRange(s, getSettings()); return r && <LevelBadge range={r} />; };
 export default function SurveyPage({ provisional = unreviewed }: { provisional?: (s: SurveyRow) => ReactNode }) { const { id } = useParams(); return <Survey key={id} id={id} provisional={provisional} />; }
 
 function Survey({ id, provisional }: { id?: string; provisional?: (s: SurveyRow) => ReactNode }) {

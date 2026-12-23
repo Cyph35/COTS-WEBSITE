@@ -1,9 +1,9 @@
 import type { Area, Survey } from "../data/seed";
-import { AIMS_2024, levelRange, percentileRank, type LevelRange } from "./levels";
+import { DEFAULT_SET, levelRange, percentileRank, type LevelRange } from "./levels";
 
 export interface AreaStat {
   area: Area; approved: Survey[]; rank: number | null; surveys: number; lastDate?: string;
-  // From the pooled approved tier A surveys; undefined when the site has none. range.perTow is T = N × 2,000 ÷ A.
+  // From the pooled approved tier A surveys; undefined when the site has none. range.perTow is T = N × 2,000 ÷ A; the level is in the set's unit.
   cots?: number; areaM2?: number; density?: number; range?: LevelRange;
   place?: number; // position by density among the ranked sites, 1 = highest; ties share a place
   turbid?: boolean; // an approved survey had horizontal visibility under 6 m (manuscript 3.4.3)
@@ -16,7 +16,7 @@ export const density100 = (s: Survey) => (s.cots / (s.areaM2 as number)) * 100;
 
 /** Level and rank come only from approved (Approved or Official) tier A surveys in the comparison period (3.5.3 rule 1, decision D2).
  * Tier B and C are shown, never levelled or ranked. */
-export function areaStats(areas: Area[], surveys: Survey[], set = AIMS_2024, today = new Date()): AreaStat[] {
+export function areaStats(areas: Area[], surveys: Survey[], set = DEFAULT_SET, today = new Date()): AreaStat[] {
   // Local calendar days, as survey dates are local YYYY-MM-DD; nothing dated after today counts.
   const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const from = set.period?.from ?? "", to = set.period?.to ?? day(today);

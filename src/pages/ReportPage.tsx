@@ -52,6 +52,7 @@ export default function ReportPage() {
   const perMin = r["COTS per minute of footage"];
   const [genAt, genBy] = (r["Report generated"] ?? "").split(" by ");
   const has = (k: string) => k in r; // a volunteer's copy leaves out the pooled site level and rank
+  const perHa = r["Level unit"] === "COTS per ha"; // reports saved before the sets had units are AIMS, per tow
   const h2 = "font-serif text-2xl";
   return (
     <div className="mx-auto max-w-3xl space-y-4 print:max-w-none">
@@ -81,10 +82,11 @@ export default function ReportPage() {
             ["Surveyed area", m2 ? `${num(String(m2))} m²` : ""], ["Path length", r["Path length (m)"] ? `${num(r["Path length (m)"])} m` : ""],
             // Reports saved before the revised method used the mean per complete tow segment.
             ...(r["This survey: COTS per tow segment (T)"] ? [["COTS per tow segment (T)", r["This survey: COTS per tow segment (T)"]] as [string, string]]
-              : [["COTS per tow, this survey (T)", r["This survey: COTS per tow (T)"] ?? ""] as [string, string]]),
+              : has("This survey: COTS per tow (T)") ? [["COTS per tow, this survey (T)", r["This survey: COTS per tow (T)"] ?? ""] as [string, string]] : []),
             ...(r["Site COTS per tow (T)"] ? [["Site COTS and surveyed area", r["Site COTS and surveyed area, pooled"] ?? ""], ["Site COTS per tow (T)", r["Site COTS per tow (T)"] ?? ""]] as [string, string][] : []),
             ...(has("Removal priority rank (%)") ? [["Removal priority rank", r["Removal priority rank (%)"] ? `${r["Removal priority rank (%)"]}%` : ""] as [string, string]] : []),
             ["Threshold set", (r["Threshold set"] ?? "").replace(": system default threshold set", ", system default")],
+            ...(["Level unit", "Level limits"] as const).filter((k) => r[k]).map((k) => [k, r[k]!] as [string, string]),
           ]} /></section>
         <section className="space-y-4"><h2 className={h2}>3. Report record</h2>
           <Table n={3} title="Administrative and verification details" head={["Detail", "Entry"]} rows={[
@@ -92,7 +94,9 @@ export default function ReportPage() {
             ["Approved by", r["Approved by"] ?? ""], ["Approved at", r["Approved at"] ? stamp(r["Approved at"]) : ""],
             ["Remarks", r["Remarks"] || "None"], ["Report generated", genAt ? `${stamp(genAt)}, by ${genBy}` : ""],
           ]} />
-          <p><b>Note.</b> The site level is an AIMS-referenced screening range from the threshold set in Table 2: the 95% interval of the pooled count of approved tier A surveys, as COTS per tow (count × 2,000 m² ÷ area). Densities are apparent, not corrected for detectability. Confirming an outbreak and deciding on a response remain with SBPS analysts. Tier B and C reports are approved but unverified, and are never ranked.</p>
+          <p><b>Note.</b> {perHa
+            ? "The site level is a screening range from the threshold set in Table 2: the 95% interval of the pooled count of approved tier A surveys, as COTS per hectare (count × 10,000 m² ÷ area)."
+            : `The site level is ${r["Level unit"] ? "a" : "an AIMS-referenced"} screening range from the threshold set in Table 2: the 95% interval of the pooled count of approved tier A surveys, as COTS per tow (count × 2,000 m² ÷ area).`} Densities are apparent, not corrected for detectability. Confirming an outbreak and deciding on a response remain with SBPS analysts. Tier B and C reports are approved but unverified, and are never ranked.</p>
         </section>
       </article>
     </div>

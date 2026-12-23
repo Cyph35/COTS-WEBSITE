@@ -3,7 +3,7 @@ import { centroid, validateArea, type AreaForm } from "./logic/areas";
 import { localToday, validatePreset, type PresetForm } from "./logic/presets";
 import { validateRegistration, type RegisterForm } from "./logic/register";
 import { expectedTier } from "./logic/tier";
-import { AIMS_2024, validateSet, type ThresholdSet } from "./logic/levels";
+import { DEFAULT_SET, limitsOf, loadSet, SETS, UNITS, validateSet, type ThresholdSet } from "./logic/levels";
 import { demoFrames, recount, validBox, type Box } from "./logic/draft";
 import { surveyReport } from "./logic/report";
 import { buildAreaReport, type AreaReport } from "./logic/areaReport";
@@ -296,14 +296,14 @@ export const isLastAdmin = (u: User, list = users()) => u.role === "admin" && u.
 
 // Active threshold set (manuscript Section 3.5.3: the engine reads it; no limit lives in program code).
 const TKEY = "cw_settings";
-export const getSettings = (): ThresholdSet => read(TKEY, AIMS_2024);
+export const getSettings = (): ThresholdSet => loadSet(read(TKEY, null));
 export function saveSettings(s: ThresholdSet) {
   if (!me("analyst")) throw new Error("Only an active analyst can change the settings.");
   if (Object.keys(validateSet(s)).length) throw new Error("invalid settings");
   localStorage.setItem(TKEY, JSON.stringify({ ...s, name: s.name.trim() }));
-  audit("Settings saved", s.name.trim(), `limits ${s.limits.join(" / ")}; ${s.minSites} sites; period ${s.period ? `${s.period.from} to ${s.period.to}` : "all"}`);
+  audit("Settings saved", s.name.trim(), `set ${SETS[s.id].name}; limits ${limitsOf(s).join(" / ")} ${UNITS[s.unit].text}; ${s.minSites} sites; period ${s.period ? `${s.period.from} to ${s.period.to}` : "all"}`);
 }
-export const resetSettings = () => { if (!me("analyst")) throw new Error("Only an active analyst can change the settings."); if (localStorage.getItem(TKEY) === null) return; localStorage.removeItem(TKEY); audit("Settings reset to default", AIMS_2024.name); };
+export const resetSettings = () => { if (!me("analyst")) throw new Error("Only an active analyst can change the settings."); if (localStorage.getItem(TKEY) === null) return; localStorage.removeItem(TKEY); audit("Settings reset to default", DEFAULT_SET.name); };
 
 // "Start fresh": empty lists (not missing keys), so initStore does not add the demo data back.
 export const startFresh = () => { resetDemo(); localStorage.setItem(ZKEY, "[]"); localStorage.setItem(PKEY, "[]"); localStorage.setItem(KEY, "[]"); localStorage.setItem(SKEY, "[]"); };

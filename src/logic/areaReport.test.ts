@@ -1,5 +1,5 @@
 import { SURVEYS, type Survey } from "../data/seed";
-import { AIMS_2024 } from "./levels";
+import { AIMS_2024, DUMAS_2020 } from "./levels";
 import { buildAreaReport } from "./areaReport";
 
 const now = new Date(2026, 11, 18, 9, 0);
@@ -18,6 +18,17 @@ test("collects Approved and Official surveys of the area in the period, with lev
   expect(get(r.rollups, "Tier A / B / C")).toBe("1 / 1 / 0");
   expect(get(r.rollups, "COTS counted, all reports")).toBe("25");
   expect(get(r.rollups, "Unverified reports (tier B or C)")).toBe("1");
+});
+
+test("Dumas: the report stores the set, unit, limits and range words, per ha only", () => {
+  const r = buildAreaReport("a2", "2026-11-01", "2026-12-31", SURVEYS, DUMAS_2020, "analyst1", now)!;
+  expect(get(r.header, "Threshold set")).toBe("Dumas et al. (2020)");
+  expect(get(r.header, "Level unit")).toBe("COTS per ha");
+  expect(get(r.header, "Level limits")).toMatch(/^Non-outbreak: above 0 to below 15;/);
+  expect(get(r.result, "Site level")).toBe("Non-outbreak"); // 6 COTS in 24,000 m², 0.92 to 5.44 per ha
+  expect(get(r.result, "COTS per tow (T), pooled")).toBeUndefined();
+  expect(r.site.range).toMatchObject({ low: "no", high: "no", unit: "ha", label: "Non-outbreak" });
+  expect(get(buildAreaReport("a2", "2026-11-01", "2026-12-31", SURVEYS, AIMS_2024, "analyst1", now)!.header, "Level unit")).toBe("COTS per tow");
 });
 
 test("tier B and C rows are marked unverified; position and scale sources shown", () => {
