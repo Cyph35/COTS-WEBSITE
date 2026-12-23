@@ -66,7 +66,7 @@ Before you start: on the sign-in page, click **Restore demo data**.
    - Rule to mention: an analyst never approves a survey they uploaded or edited in Draft; the page then asks for another analyst.
    - **Reports** → **Generate demo area report**. **Site levels** and **Settings** show the active threshold set (AIMS 2024a, the system default of the manuscript). In **Settings**, choose **Dumas et al. (2020)** to show the per-hectare levels instead (Site A Confirmed outbreak, Site E No COTS Observed to Non-outbreak, the other sites Non-outbreak); reports keep the set they were made with. **Settings** also holds the Draft interval (5 to 10 s, default 8), the processing sampling rate (1 to 6 frames per second, default 3) and the boundary flag distance (default 10 m).
 4. **Administration** (`admin1`)
-   - **Accounts**: approve `maria.santos`; **Add staff account** shows a one-time temporary password.
+   - **Accounts**: approve `maria.santos`; **Add account** (full name, username, role) shows a one-time temporary password.
    - **Sites and areas**: edit an area; the map shows the seascape boundary while you draw.
    - **Audit log**: every step above is listed with who did it and when.
 5. **Volunteer** (`volunteer1`)

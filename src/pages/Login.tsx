@@ -21,7 +21,7 @@ export default function Login() {
   const nav = useNavigate();
   const [tab, setTab] = useState<"in" | "up">(new URLSearchParams(location.search).get("tab") === "register" ? "up" : "in");
   const [u, setU] = useState(""); const [p, setP] = useState(""); const [err, setErr] = useState("");
-  const [f, setF] = useState<RegisterForm>({ name: "", email: "", org: "", location: "", username: "", password: "", confirm: "" });
+  const [f, setF] = useState<RegisterForm>({ name: "", username: "", location: "", password: "", confirm: "" });
   const [errs, setErrs] = useState<FormErrors>({}); const [sent, setSent] = useState<string | null>(null);
   const set = (k: keyof RegisterForm) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
@@ -91,12 +91,8 @@ export default function Login() {
                 <h2 className="text-2xl font-semibold">Create an account</h2>
                 <p className="text-sm text-muted">For volunteers and community reporters. The office administrator approves every account before it can submit reports.</p>
                 <Field label="Full name" error={errs.name}><input className={input} value={f.name} onChange={set("name")} autoComplete="name" /></Field>
-                <Field label="Email" error={errs.email}><input type="email" className={input} value={f.email} onChange={set("email")} autoComplete="email" /></Field>
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="Organization" error={errs.org}><input className={input} value={f.org} onChange={set("org")} placeholder="or Independent" /></Field>
-                  <Field label="Municipality / barangay" error={errs.location}><input className={input} value={f.location} onChange={set("location")} /></Field>
-                </div>
                 <Field label="Username" error={errs.username}><input className={input} value={f.username} onChange={set("username")} autoComplete="username" /></Field>
+                <Field label="Location note" error={errs.location}><input className={input} value={f.location} onChange={set("location")} placeholder="e.g. Brgy. Tango, Glan; I dive at Site D" /></Field>
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Password" error={errs.password}><input type="password" className={input} value={f.password} onChange={set("password")} autoComplete="new-password" /></Field>
                   <Field label="Confirm password" error={errs.confirm}><input type="password" className={input} value={f.confirm} onChange={set("confirm")} autoComplete="new-password" /></Field>

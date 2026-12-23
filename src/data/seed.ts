@@ -2,10 +2,14 @@ import type { Frame } from "../logic/draft";
 // DEMO DATA ONLY. Step 2 seed (accounts). The full 21-table seed comes in a later step.
 export type Role = "volunteer" | "analyst" | "pamo" | "admin";
 export type AccountStatus = "pending" | "approved" | "rejected" | "deactivated";
+// The USER table of the manuscript (Table 30); status joins approval_status and is_active.
 export interface User {
-  id: string; username: string; passHash: string; name: string; email: string;
-  role: Role; org: string; location: string; status: AccountStatus; trained: boolean; createdAt: string;
-  mustChange?: boolean; // set for staff accounts made with a temporary password
+  id: string; username: string; passHash: string; name: string;
+  role: Role; status: AccountStatus; trained: boolean; createdAt: string;
+  location?: string; // location_text: the location note given at registration (UC-18)
+  approvedBy?: string; approvedAt?: string; // approved_by, approved_at: the administrator who decided the request, and when (UC-19)
+  rejectReason?: string; // UC-19 3a: the reason entered when the request is rejected
+  mustChange?: boolean; // must_change_password: set for accounts made or reset with a temporary password (UC-03)
 }
 /** Plain demo logins, shown only for the "tap to fill" buttons. Real accounts never appear here. */
 export const DEMO_LOGINS = [
@@ -17,13 +21,13 @@ export const DEMO_LOGINS = [
 ];
 type Seed = Omit<User, "passHash" | "id"> & { password: string };
 export const SEED_USERS: Seed[] = [
-  { username: "pamo1", password: "pamo-pass", name: "PAMO Officer (demo)", email: "pamo@example.org", role: "pamo", org: "SBPS-PAMO", location: "Alabel", status: "approved", trained: true, createdAt: "2026-09-01" },
-  { username: "analyst1", password: "analyst-pass", name: "Analyst (demo)", email: "analyst@example.org", role: "analyst", org: "SBPS-PAMO", location: "Alabel", status: "approved", trained: true, createdAt: "2026-09-01" },
-  { username: "analyst2", password: "analyst-pass", name: "Second Analyst (demo)", email: "analyst2@example.org", role: "analyst", org: "SBPS-PAMO", location: "Alabel", status: "approved", trained: true, createdAt: "2026-09-01" },
-  { username: "admin1", password: "admin-pass", name: "Administrator (demo)", email: "admin@example.org", role: "admin", org: "SBPS-PAMO", location: "Alabel", status: "approved", trained: true, createdAt: "2026-09-01" },
-  { username: "volunteer1", password: "vol-pass", name: "Volunteer Diver (demo)", email: "diver@example.org", role: "volunteer", org: "Local dive club", location: "Maasim", status: "approved", trained: true, createdAt: "2026-10-12" },
-  { username: "maria.santos", password: "demo-pass", name: "Maria Santos (demo)", email: "maria@example.org", role: "volunteer", org: "Coastal youth group", location: "Glan", status: "pending", trained: false, createdAt: "2026-12-07" },
-  { username: "reefwatch.kiamba", password: "demo-pass", name: "Reef Watch Kiamba (demo)", email: "rw@example.org", role: "volunteer", org: "Reef Watch", location: "Kiamba", status: "pending", trained: false, createdAt: "2026-12-08" },
+  { username: "pamo1", password: "pamo-pass", name: "PAMO Officer (demo)", role: "pamo", status: "approved", trained: true, createdAt: "2026-09-01" },
+  { username: "analyst1", password: "analyst-pass", name: "Analyst (demo)", role: "analyst", status: "approved", trained: true, createdAt: "2026-09-01" },
+  { username: "analyst2", password: "analyst-pass", name: "Second Analyst (demo)", role: "analyst", status: "approved", trained: true, createdAt: "2026-09-01" },
+  { username: "admin1", password: "admin-pass", name: "Administrator (demo)", role: "admin", status: "approved", trained: true, createdAt: "2026-09-01" },
+  { username: "volunteer1", password: "vol-pass", name: "Volunteer Diver (demo)", role: "volunteer", location: "Maasim", status: "approved", trained: true, createdAt: "2026-10-12" },
+  { username: "maria.santos", password: "demo-pass", name: "Maria Santos (demo)", role: "volunteer", location: "Glan", status: "pending", trained: false, createdAt: "2026-12-07" },
+  { username: "reefwatch.kiamba", password: "demo-pass", name: "Reef Watch Kiamba (demo)", role: "volunteer", location: "Kiamba", status: "pending", trained: false, createdAt: "2026-12-08" },
 ];
 export interface Area { id: string; name: string; municipality: string; lat: number; lng: number; depthMin: number; depthMax: number; status: "open" | "closed" | "unpublished"; note: string;
   polygon?: [number, number][]; announcement?: string; opens?: string; closes?: string }

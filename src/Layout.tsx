@@ -40,7 +40,7 @@ export default function Layout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="print:hidden flex items-center justify-between border-b border-line bg-white px-4 py-1.5 md:px-8">
           <button className="rounded-md px-2 md:hidden" aria-label="Open menu" onClick={() => setOpen(true)}><Menu /></button>
-          <div className="hidden text-sm text-muted md:block">{user.org}</div>
+          <div className="hidden md:block" />
           <details className="relative">
             <summary className="cursor-pointer list-none rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Demo data ▾</summary>
             <div className="absolute right-0 z-[1000] mt-2 w-64 space-y-2 rounded-md border border-line bg-white p-3 text-sm shadow-lg">

@@ -18,7 +18,7 @@ test("a signed-in user who is deactivated is signed out at the next page change"
 test("a user who must change the password sees only the change-password page until done", async () => {
   const { createStaff } = await import("./store");
   localStorage.setItem("cw_user", "admin1");
-  const { tempPassword } = await createStaff({ name: "Juan Cruz", email: "j@example.org", org: "PAMO", location: "Alabel", username: "juan.cruz", role: "pamo" });
+  const { tempPassword } = await createStaff({ name: "Juan Cruz", username: "juan.cruz", role: "pamo" });
   localStorage.setItem("cw_user", "juan.cruz");
   render(<App />);
   expect(await screen.findByRole("heading", { name: "Set your password" })).toBeTruthy();
@@ -42,7 +42,7 @@ test("with no accounts every page shows the first-administrator screen; creating
   render(<App />);
   expect(await screen.findByRole("heading", { name: "Create the first administrator" })).toBeTruthy();
   const set = (l: RegExp, v: string) => fireEvent.change(screen.getByLabelText(l), { target: { value: v } });
-  set(/^Full name/, "Office Head"); set(/^Email/, "head@example.org"); set(/^Organization/, "PAMO"); set(/^Municipality/, "Alabel");
+  set(/^Full name/, "Office Head");
   set(/^Username/, "head"); set(/^Password/, "headpass1"); set(/^Confirm password/, "headpass1");
   fireEvent.click(screen.getByRole("button", { name: "Create administrator" }));
   expect(await screen.findByRole("heading", { name: "Surveys" })).toBeTruthy();

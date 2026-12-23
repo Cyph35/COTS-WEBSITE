@@ -1,18 +1,18 @@
-import { addSurvey, simulateProcessing, restoreDemo, loadDemoData, presets, savePreset, areas, areaReports, saveArea, auditLog, editBox, generateAreaReport, reprocessSurvey, resetPassword, simulateFailure, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
+import { addSurvey, simulateProcessing, restoreDemo, loadDemoData, presets, savePreset, areas, areaReports, saveArea, auditLog, editBox, generateAreaReport, reprocessSurvey, resetPassword, simulateFailure, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, setTrained, startFresh, updateAccount, usernameTaken, users } from "./store";
 import { SURVEYS, type Survey } from "./data/seed";
 import { AIMS_2024, DUMAS_2020, withLimits } from "./logic/levels";
 import { PROCESSING } from "./logic/settings";
 import { validateRegistration } from "./logic/register";
 
-const good = { name: "Ana Reyes", email: "ana@example.org", org: "Independent", location: "Glan", username: "ana.reyes", password: "longenough1", confirm: "longenough1" };
+const good = { name: "Ana Reyes", username: "ana.reyes", location: "Brgy. Tango, Glan", password: "longenough1", confirm: "longenough1" };
 beforeEach(async () => { localStorage.clear(); await initStore(); });
 const signIn = (u: string) => localStorage.setItem("cw_user", u);
 // Test fixture: writes a survey row as the backend would, bypassing the upload checks in addSurvey.
 const put = (s: Omit<Survey, "id">, id = "sv90") => { localStorage.setItem("cw_surveys", JSON.stringify([...surveys(), { ...s, id }])); return surveys().find((x) => x.id === id)!; };
 
 test("validation catches each bad field", () => {
-  const e = validateRegistration({ ...good, name: "A", email: "x", username: "a b", password: "short", confirm: "other" }, () => false);
-  expect(Object.keys(e).sort()).toEqual(["confirm", "email", "name", "password", "username"]);
+  const e = validateRegistration({ ...good, name: "A", location: " ", username: "a b", password: "short", confirm: "other" }, () => false);
+  expect(Object.keys(e).sort()).toEqual(["confirm", "location", "name", "password", "username"]);
   expect(validateRegistration(good, () => false)).toEqual({});
   expect(validateRegistration(good, () => true).username).toMatch(/already/);
 });
@@ -46,8 +46,86 @@ test("setStatus only allows the four account transitions", () => {
   signIn("admin1");
   const id = users().find((u) => u.username === "maria.santos")!.id;
   expect(() => setStatus(id, "deactivated")).toThrow(/not allowed/);
-  setStatus(id, "rejected");
+  setStatus(id, "rejected", "No location given");
   expect(() => setStatus(id, "approved")).toThrow(/not allowed/);
+});
+test("UC-18: registration stores the doc's USER fields only, as a pending volunteer", async () => {
+  const u = await register(good);
+  expect(u).toMatchObject({ name: "Ana Reyes", username: "ana.reyes", location: "Brgy. Tango, Glan", role: "volunteer", status: "pending", trained: false });
+  expect(Object.keys(u).sort()).toEqual(["createdAt", "id", "location", "name", "passHash", "role", "status", "trained", "username"]);
+  expect(JSON.stringify(users())).not.toContain("longenough1");
+});
+test("UC-19: rejecting needs a reason, which is stored with the administrator and the time and logged", async () => {
+  signIn("admin1");
+  const id = users().find((u) => u.username === "maria.santos")!.id;
+  expect(() => setStatus(id, "rejected")).toThrow(/reason/);
+  expect(() => setStatus(id, "rejected", "   ")).toThrow(/reason/);
+  expect(users().find((u) => u.id === id)!.status).toBe("pending");
+  setStatus(id, "rejected", "  Not a resident of the bay area  ");
+  const u = users().find((x) => x.id === id)!;
+  expect(u).toMatchObject({ status: "rejected", rejectReason: "Not a resident of the bay area", approvedBy: "admin1" });
+  expect(Date.parse(u.approvedAt!)).not.toBeNaN();
+  expect(auditLog()[0]).toMatchObject({ action: "Account rejected", target: "maria.santos", details: "Not a resident of the bay area" });
+  expect(await authenticate("maria.santos", "demo-pass")).toEqual({ ok: false, reason: "rejected" });
+});
+test("UC-19: approving stores the administrator and the time, without a reason", () => {
+  signIn("admin1");
+  const id = users().find((u) => u.username === "reefwatch.kiamba")!.id;
+  setStatus(id, "approved", "ignored");
+  expect(users().find((u) => u.id === id)).toMatchObject({ status: "approved", approvedBy: "admin1" });
+  expect(users().find((u) => u.id === id)!.rejectReason).toBeUndefined();
+});
+test("UC-15: an administrator cannot deactivate their own account", () => {
+  signIn("admin1");
+  const list = users(), a1 = list.find((u) => u.username === "admin1")!;
+  localStorage.setItem("cw_users", JSON.stringify([...list, { ...a1, id: "u99", username: "admin2" }]));
+  expect(() => setStatus(a1.id, "deactivated")).toThrow(/own account/);
+  setStatus("u99", "deactivated");
+});
+describe("UC-15: edit full name and role", () => {
+  const id = (n: string) => users().find((u) => u.username === n)!.id;
+  test("an administrator renames an account and promotes PAMO personnel to SBPS analyst, logged", async () => {
+    signIn("admin1");
+    const u = updateAccount(id("pamo1"), { name: "  Pedro Cruz ", role: "analyst" });
+    expect(u).toMatchObject({ name: "Pedro Cruz", role: "analyst", trained: true, status: "approved" });
+    expect(users().find((x) => x.username === "pamo1")!.role).toBe("analyst");
+    expect(auditLog()[0]).toMatchObject({ user: "admin1", action: "Account edited", target: "pamo1", details: "name PAMO Officer (demo) to Pedro Cruz; role pamo to analyst" });
+    expect((await authenticate("pamo1", "pamo-pass")).ok).toBe(true);
+  });
+  test("no change saves and logs nothing; a blank name or unknown role is refused", () => {
+    signIn("admin1");
+    updateAccount(id("pamo1"), { name: "PAMO Officer (demo)", role: "pamo" });
+    expect(() => updateAccount(id("pamo1"), { name: " ", role: "pamo" })).toThrow(/full name/);
+    expect(() => updateAccount(id("pamo1"), { name: "Pedro", role: "boss" as never })).toThrow(/role/);
+    expect(auditLog()).toEqual([]);
+  });
+  test("only an active administrator may edit", () => {
+    for (const u of ["pamo1", "analyst1", "volunteer1", "nobody"]) {
+      signIn(u);
+      expect(() => updateAccount(id("pamo1"), { name: "X Y", role: "analyst" })).toThrow(/administrator/);
+    }
+    expect(users().find((u) => u.username === "pamo1")!.role).toBe("pamo");
+  });
+  test("the last active administrator cannot lose the admin role, but can fix their own name", () => {
+    signIn("admin1");
+    expect(() => updateAccount(id("admin1"), { name: "Administrator (demo)", role: "analyst" })).toThrow(/last active admin/);
+    expect(updateAccount(id("admin1"), { name: "Office Admin", role: "admin" }).name).toBe("Office Admin");
+  });
+  test("with two administrators, neither can change their own role; one can demote the other", () => {
+    signIn("admin1");
+    const list = users(), a1 = list.find((u) => u.username === "admin1")!;
+    localStorage.setItem("cw_users", JSON.stringify([...list, { ...a1, id: "u99", username: "admin2" }]));
+    expect(() => updateAccount(a1.id, { name: a1.name, role: "pamo" })).toThrow(/own role/);
+    expect(updateAccount("u99", { name: "Second Admin", role: "pamo" }).role).toBe("pamo");
+    expect(users().find((u) => u.id === a1.id)!.role).toBe("admin");
+  });
+  test("a volunteer made PAMO is trained; PAMO made volunteer is not, until marked", () => {
+    signIn("admin1");
+    expect(updateAccount(id("pamo1"), { name: "PAMO Officer (demo)", role: "volunteer" }).trained).toBe(false);
+    setTrained(id("pamo1"), true);
+    expect(updateAccount(id("pamo1"), { name: "Renamed", role: "volunteer" }).trained).toBe(true);
+    expect(updateAccount(id("pamo1"), { name: "Renamed", role: "pamo" }).trained).toBe(true);
+  });
 });
 test("with two active admins one can be deactivated, then the other is the last", () => {
   signIn("admin1");
@@ -56,7 +134,7 @@ test("with two active admins one can be deactivated, then the other is the last"
   setStatus("u99", "deactivated");
   expect(() => setStatus(a1.id, "deactivated")).toThrow(/last active admin/);
 });
-const staff = { name: "Juan Cruz", email: "juan@example.org", org: "PAMO", location: "Alabel", username: "juan.cruz", role: "analyst" as const };
+const staff = { name: "Juan Cruz", username: "juan.cruz", role: "analyst" as const };
 test("createStaff makes an active account that must change its random temporary password", async () => {
   signIn("admin1");
   const { user, tempPassword } = await createStaff(staff);
@@ -65,7 +143,16 @@ test("createStaff makes an active account that must change its random temporary 
   expect(JSON.stringify(users())).not.toContain(tempPassword);
   expect((await authenticate("juan.cruz", tempPassword)).ok).toBe(true);
   await expect(createStaff(staff)).rejects.toThrow(/taken/);
-  await expect(createStaff({ ...staff, username: "x2", role: "volunteer" as never })).rejects.toThrow(/role/);
+  await expect(createStaff({ ...staff, username: "x2", role: "boss" as never })).rejects.toThrow(/role/);
+  await expect(createStaff({ ...staff, username: "xx3", name: " " })).rejects.toThrow(/full name/);
+});
+test("UC-15: the administrator may add a Volunteer; it is approved at once, untrained, with a temporary password", async () => {
+  signIn("admin1");
+  const { user, tempPassword } = await createStaff({ name: "Lito Diaz", username: "lito", role: "volunteer" });
+  expect(user).toMatchObject({ role: "volunteer", status: "approved", trained: false, mustChange: true });
+  expect(user.location).toBeUndefined();
+  expect(await authenticate("lito", tempPassword)).toMatchObject({ ok: true });
+  expect(auditLog()[0]).toMatchObject({ action: "Account created", target: "lito", details: "role volunteer; must change password" });
 });
 test("changePassword checks the old one, refuses the same, and clears mustChange", async () => {
   signIn("admin1");
@@ -89,7 +176,7 @@ test("a deactivated user cannot change the password", async () => {
   setStatus(user.id, "deactivated");
   await expect(changePassword(user.id, tempPassword, "newpass123")).rejects.toThrow(/not active/);
 });
-const first = { name: "Office Head", email: "head@example.org", org: "PAMO", location: "Alabel", username: "head", password: "headpass1", confirm: "headpass1" };
+const first = { name: "Office Head", username: "head", password: "headpass1", confirm: "headpass1" };
 test("start fresh leaves no accounts and no surveys, even after initStore", async () => {
   expect(needsFirstAdmin()).toBe(false);
   startFresh(); await initStore();
@@ -146,7 +233,7 @@ describe("audit log", () => {
     const { user, tempPassword } = await createStaff(staff);
     as("juan.cruz");
     await changePassword(user.id, tempPassword, "newpass123");
-    expect(auditLog().map((e) => e.action)).toEqual(["Password changed", "Staff account created"]);
+    expect(auditLog().map((e) => e.action)).toEqual(["Password changed", "Account created"]);
     expect(auditLog()[1].details).toMatch(/analyst/);
     expect(JSON.stringify(auditLog())).not.toMatch(new RegExp(`${tempPassword}|newpass123`));
   });
@@ -162,7 +249,7 @@ describe("audit log", () => {
     await register(good);
     as("admin1");
     const id = (n: string) => users().find((u) => u.username === n)!.id;
-    setStatus(id("ana.reyes"), "rejected");
+    setStatus(id("ana.reyes"), "rejected", "Duplicate request");
     setStatus(id("pamo1"), "deactivated");
     setStatus(id("pamo1"), "approved");
     expect(auditLog().map((e) => [e.user, e.action, e.target]).reverse()).toEqual([
@@ -600,7 +687,7 @@ describe("role guards", () => {
   });
   test("register refuses an invalid form and saves nothing", async () => {
     const before = users().length;
-    await expect(register({ ...good, email: "x" })).rejects.toThrow(/invalid/);
+    await expect(register({ ...good, location: "" })).rejects.toThrow(/invalid/);
     await expect(register({ ...good, confirm: "different1" })).rejects.toThrow(/invalid/);
     expect(users()).toHaveLength(before);
   });
