@@ -68,7 +68,8 @@ function Survey({ id }: { id?: string }) {
 </div>}
       {reportError && <p role="alert" className="text-sm text-red-700">{reportError}</p>}
       {canEdit && <div className="flex flex-wrap items-center gap-3"><button className="h-9 rounded-md border border-brand px-4 text-sm font-semibold text-brand hover:bg-teal-50" onClick={draft}>{s.status === "Editing" ? "Continue Draft" : "Open Draft"}</button>
-        <span className="text-sm text-muted">Correct the count by adding or removing boxes on sampled frames.</span></div>}
+        <span className="text-sm text-muted">Correct the count by adding or removing boxes on sampled frames.</span>
+        {error && !(me?.role === "analyst" && waiting && !own) && <p role="alert" className="w-full text-sm text-red-700">{error}</p>}</div>}
       {me?.role === "analyst" && waiting && (own
         ? <p className="card p-5 text-sm text-muted">You uploaded or edited this survey, so another analyst must review it.</p>
         : <section className="card space-y-3 p-5" aria-labelledby="review-h">

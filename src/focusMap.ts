@@ -27,7 +27,9 @@ const baseLayers = () => ({
 /** Adds the focus area's boundary, municipalities and place names, and a layer switcher. Resolves to the focus, or null when none is set or it fails to load. */
 export async function addFocus(map: L.Map, isDead: () => boolean, attribution: L.Control.Attribution, opts: { fit: boolean; overlays?: Record<string, L.Layer> }): Promise<Focus | null> {
   const overlays: Record<string, L.Layer> = { ...opts.overlays };
-  const control = () => { if (!isDead()) L.control.layers(baseLayers(), overlays, { position: "topright" }).addTo(map); };
+  const base = baseLayers();
+  base["Map"].addTo(map); // so the switcher shows which basemap is on
+  const control = () => { if (!isDead()) L.control.layers(base, overlays, { position: "topright" }).addTo(map); };
   const f = FOCUS ? await get<Focus>("focus.json").catch(() => null) : null;
   if (isDead()) return null;
   if (!f) { control(); return null; }

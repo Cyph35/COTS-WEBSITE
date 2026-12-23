@@ -6,7 +6,7 @@ import { areas, surveys, loadDemoData } from "../store";
 import { Field, inputCls, DemoButton } from "../ui";
 
 export const STATUSES: SurveyStatus[] = ["Created", "Uploaded", "Processing", "Failed", "Pending Review", "Editing", "Approved", "Official", "Rejected"];
-const fmt = (d: string) => new Date(d).toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric" });
+const fmt = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric" });
 const th = "px-4 py-2.5 text-xs font-medium uppercase tracking-wide text-muted";
 const td = "px-4 py-3";
 

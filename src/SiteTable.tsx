@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { LevelBadge, TierBadge } from "./levelStyle";
 import type { AreaStat } from "./logic/siteStats";
 
-const fmt = (d?: string) => (d ? new Date(d).toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric" }) : "No survey yet");
+const fmt = (d?: string) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric" }) : "No survey yet");
 const th = "px-3 py-2.5 text-xs font-medium uppercase tracking-wide text-muted";
 const td = "px-3 py-3";
 const COLS: [string, boolean?][] = [["Site"], ["Municipality"], ["COTS / 100 m²", true], ["COTS / ha", true], ["COTS per tow (T)", true], ["Area", true], ["Level"], ["Rank"], ["Surveyed"]];

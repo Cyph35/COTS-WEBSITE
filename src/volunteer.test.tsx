@@ -66,11 +66,11 @@ test("the form tells an untrained volunteer why the report stays at tier C", asy
   expect(await screen.findByText(/not marked as trained/)).toBeTruthy();
 });
 
-test("the store refuses a higher tier from an untrained volunteer and always records the real uploader", () => {
-  const { id: _id, ...row } = { ...SURVEYS[0], tier: "B" as const };
+test("the store caps an untrained volunteer's report at tier C and always records the real uploader", () => {
+  const { id: _id, ...row } = { ...SURVEYS[0], tier: "B" as const, status: "Uploaded" as const, source: "sbps" as const };
   untrain();
-  expect(() => addSurvey(row)).toThrow(/trained/);
-  expect(addSurvey({ ...row, tier: "C", uploadedBy: "pamo1" }).uploadedBy).toBe("volunteer1");
+  expect(addSurvey(row)).toMatchObject({ tier: "C", source: "public" });
+  expect(addSurvey({ ...row, uploadedBy: "pamo1" }).uploadedBy).toBe("volunteer1");
 });
 
 test("My reports lists only the volunteer's own uploads and only their areas", async () => {
@@ -138,7 +138,7 @@ test("a volunteer's report leaves out the site level and rank, which pool other 
   expect(Number(csv)).toBeGreaterThan(own); // the same rows are left out of the volunteer's CSV
 });
 
-test("losing the trained mark while the form is open: the send is refused in the right place and the form corrects itself", async () => {
+test("losing the trained mark while the form is open: the report is saved as a tier C public report", async () => {
   go("/new?area=a1");
   await screen.findByRole("heading", { name: "New report" });
   type(/^Start time/, "08:30"); type(/^How filmed/, "tow"); type(/shallowest/i, "3"); type(/deepest/i, "9");
@@ -146,13 +146,12 @@ test("losing the trained mark while the form is open: the send is refused in the
   type(/^Path length/, "150");
   fireEvent.change(document.querySelector('input[accept*="video"]')!, { target: { files: [new File(["x"], "dive.mp4", { type: "video/mp4" })] } });
   await waitFor(() => expect(screen.queryByText("Reading file…")).toBeNull(), { timeout: 10000 });
+  expect(screen.queryByText("Tier C · Counts only")).toBeNull(); // the form still shows the trained result
   untrain();
   fireEvent.click(screen.getByRole("button", { name: /upload and analyze/i }));
-  expect(screen.getByRole("alert").closest("fieldset")).toBeTruthy(); // by the path question, not the area
-  expect(screen.getByText("Tier C · Counts only")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: /upload and analyze/i }));
   await screen.findByRole("heading", { name: "Survey sv12" });
-  expect(surveys().at(-1)!.tier).toBe("C");
+  expect(surveys().at(-1)!).toMatchObject({ tier: "C", source: "public", uploadedBy: "volunteer1" });
+  expect(surveys().at(-1)!.details!.sourceKind).toBe("public"); // the stale form said trained_volunteer
 }, 15000);
 
 test("volunteers have no Save as draft: they cannot add the video later", async () => {

@@ -1,10 +1,13 @@
 import { addSurvey, simulateProcessing, restoreDemo, loadDemoData, presets, savePreset, areas, areaReports, saveArea, auditLog, editBox, generateAreaReport, generateReports, resetPassword, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
-import { SURVEYS } from "./data/seed";
+import { SURVEYS, type Survey } from "./data/seed";
 import { AIMS_2024 } from "./logic/levels";
 import { validateRegistration } from "./logic/register";
 
 const good = { name: "Ana Reyes", email: "ana@example.org", org: "Independent", location: "Glan", username: "ana.reyes", password: "longenough1", confirm: "longenough1" };
 beforeEach(async () => { localStorage.clear(); await initStore(); });
+const signIn = (u: string) => localStorage.setItem("cw_user", u);
+// Test fixture: writes a survey row as the backend would, bypassing the upload checks in addSurvey.
+const put = (s: Omit<Survey, "id">, id = "sv90") => { localStorage.setItem("cw_surveys", JSON.stringify([...surveys(), { ...s, id }])); return surveys().find((x) => x.id === id)!; };
 
 test("validation catches each bad field", () => {
   const e = validateRegistration({ ...good, name: "A", email: "x", username: "a b", password: "short", confirm: "other" }, () => false);
@@ -24,6 +27,7 @@ test("demo login works, wrong password and duplicate fail", async () => {
   await expect(register(good)).rejects.toThrow();
 });
 test("deactivated account cannot sign in; reactivated can", async () => {
+  signIn("admin1");
   const id = users().find((u) => u.username === "pamo1")!.id;
   setStatus(id, "deactivated");
   expect(await authenticate("pamo1", "pamo-pass")).toEqual({ ok: false, reason: "deactivated" });
@@ -31,18 +35,21 @@ test("deactivated account cannot sign in; reactivated can", async () => {
   expect((await authenticate("pamo1", "pamo-pass")).ok).toBe(true);
 });
 test("the last active admin cannot be deactivated or rejected", () => {
+  signIn("admin1");
   const id = users().find((u) => u.role === "admin")!.id;
   expect(() => setStatus(id, "deactivated")).toThrow(/last active admin/);
   expect(() => setStatus(id, "rejected")).toThrow(/not allowed/);
   expect(users().find((u) => u.id === id)!.status).toBe("approved");
 });
 test("setStatus only allows the four account transitions", () => {
+  signIn("admin1");
   const id = users().find((u) => u.username === "maria.santos")!.id;
   expect(() => setStatus(id, "deactivated")).toThrow(/not allowed/);
   setStatus(id, "rejected");
   expect(() => setStatus(id, "approved")).toThrow(/not allowed/);
 });
 test("with two active admins one can be deactivated, then the other is the last", () => {
+  signIn("admin1");
   const list = users(), a1 = list.find((u) => u.role === "admin")!;
   localStorage.setItem("cw_users", JSON.stringify([...list, { ...a1, id: "u99", username: "admin2" }]));
   setStatus("u99", "deactivated");
@@ -50,6 +57,7 @@ test("with two active admins one can be deactivated, then the other is the last"
 });
 const staff = { name: "Juan Cruz", email: "juan@example.org", org: "PAMO", location: "Alabel", username: "juan.cruz", role: "analyst" as const };
 test("createStaff makes an active account that must change its random temporary password", async () => {
+  signIn("admin1");
   const { user, tempPassword } = await createStaff(staff);
   expect(tempPassword).toMatch(/^[A-Za-z0-9]{12}$/);
   expect(user).toMatchObject({ role: "analyst", status: "approved", mustChange: true });
@@ -59,6 +67,7 @@ test("createStaff makes an active account that must change its random temporary 
   await expect(createStaff({ ...staff, username: "x2", role: "volunteer" as never })).rejects.toThrow(/role/);
 });
 test("changePassword checks the old one, refuses the same, and clears mustChange", async () => {
+  signIn("admin1");
   const { user, tempPassword } = await createStaff(staff);
   await expect(changePassword(user.id, "wrong", "newpass123")).rejects.toThrow(/current/);
   await expect(changePassword(user.id, tempPassword, tempPassword)).rejects.toThrow(/different/);
@@ -67,12 +76,14 @@ test("changePassword checks the old one, refuses the same, and clears mustChange
   expect((await authenticate("juan.cruz", "newpass123")).ok).toBe(true);
 });
 test("two quick createStaff calls with one username make one account", async () => {
+  signIn("admin1");
   const r = await Promise.allSettled([createStaff(staff), createStaff(staff)]);
   expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
   expect(users().filter((u) => u.username === "juan.cruz")).toHaveLength(1);
   await expect(createStaff({ ...staff, username: "bad name" })).rejects.toThrow(/username/);
 });
 test("a deactivated user cannot change the password", async () => {
+  signIn("admin1");
   const { user, tempPassword } = await createStaff(staff);
   setStatus(user.id, "deactivated");
   await expect(changePassword(user.id, tempPassword, "newpass123")).rejects.toThrow(/not active/);
@@ -96,6 +107,7 @@ test("createFirstAdmin works only while no admin exists", async () => {
   await expect(createFirstAdmin({ ...first, username: "head2" })).rejects.toThrow(/already/);
 });
 test("threshold settings are saved, read back, refused when invalid, and reset", () => {
+  signIn("analyst1");
   expect(getSettings()).toEqual(AIMS_2024);
   const mine = { ...AIMS_2024, name: "SBPS 2027", limits: [0.11, 0.22, 1] as [number, number, number] };
   saveSettings(mine);
@@ -158,19 +170,23 @@ describe("audit log", () => {
     expect(users().find((u) => u.username === "maria.santos")!.status).toBe("approved");
   });
   test("reset without a saved set logs nothing; no signed-in user shows as unknown", () => {
+    as("analyst1");
     resetSettings();
     expect(auditLog()).toEqual([]);
     localStorage.removeItem("cw_user");
-    addSurvey({ ...SURVEYS[0], status: "Created" });
+    loadDemoData();
     expect(auditLog()[0].user).toBe("unknown");
   });
-  test("first administrator and new surveys are logged", async () => {
+  test("first administrator and new surveys are logged; an administrator cannot upload", async () => {
     startFresh();
     await createFirstAdmin(first);
     as("head");
     const area = saveArea({ name: "North reef", municipality: "Glan", depthMin: 3, depthMax: 12, note: "", status: "open", polygon: [[5.9, 125.1], [5.9, 125.12], [5.92, 125.12]], announcement: "", opens: "", closes: "" });
+    expect(() => addSurvey({ ...SURVEYS[0], areaId: area.id, status: "Created" })).toThrow(/PAMO, analyst or volunteer/);
+    localStorage.setItem("cw_users", JSON.stringify([...users(), { ...users()[0], id: "u2", username: "pamo9", role: "pamo" }]));
+    as("pamo9");
     const s = addSurvey({ ...SURVEYS[0], areaId: area.id, status: "Created" });
-    expect(auditLog().map((e) => [e.user, e.action, e.target])).toEqual([["head", "Survey created", s.id], ["head", "Area created", "North reef"], ["head", "First administrator created", "head"]]);
+    expect(auditLog().map((e) => [e.user, e.action, e.target])).toEqual([["pamo9", "Survey created", s.id], ["head", "Area created", "North reef"], ["head", "First administrator created", "head"]]);
   });
 });
 
@@ -198,9 +214,9 @@ describe("survey review", () => {
   });
   test("an analyst cannot review a survey they uploaded or edited", () => {
     as("analyst1");
-    const own = addSurvey({ ...pending(), uploadedBy: "analyst1" });
+    const own = put({ ...pending(), uploadedBy: "analyst1" });
     expect(() => reviewSurvey(own.id, "Approved", "")).toThrow(/uploaded or edited/);
-    const edited = addSurvey({ ...pending(), uploadedBy: "pamo1", editedBy: ["analyst1"] });
+    const edited = put({ ...pending(), uploadedBy: "pamo1", editedBy: ["analyst1"] }, "sv91");
     expect(() => reviewSurvey(edited.id, "Approved", "")).toThrow(/uploaded or edited/);
   });
   test("only Pending Review surveys can be reviewed (not mid-Draft), once", () => {
@@ -219,7 +235,7 @@ describe("survey review hardening", () => {
   const as = (u: string) => localStorage.setItem("cw_user", u);
   test("old rows without uploadedBy fall back to the reporter name", () => {
     as("analyst1");
-    const old = addSurvey({ ...surveys().find((s) => s.id === "sv08")!, uploadedBy: undefined, reporter: "Analyst (demo)" });
+    const old = put({ ...surveys().find((s) => s.id === "sv08")!, uploadedBy: undefined, reporter: "Analyst (demo)" });
     expect(() => reviewSurvey(old.id, "Approved", "")).toThrow(/uploaded or edited/);
   });
   test("unknown decision is refused and remarks are capped at 500", () => {
@@ -275,7 +291,7 @@ describe("Draft box editing", () => {
 
 test("Draft edits keep a leftover count outside the segments", () => {
   localStorage.setItem("cw_user", "pamo1");
-  const s = addSurvey({ ...surveys().find((x) => x.id === "sv08")!, cots: 12, uploadedBy: "pamo1" });
+  const s = put({ ...surveys().find((x) => x.id === "sv08")!, cots: 12, uploadedBy: "pamo1" });
   openDraft(s.id);
   editBox(s.id, 0, { remove: 0 }, "");
   expect(surveys().find((x) => x.id === s.id)!.cots).toBe(11);
@@ -389,14 +405,16 @@ describe("survey areas", () => {
   });
 });
 test("a survey can only be added to an Open area (UC-21)", () => {
-  expect(() => addSurvey({ ...SURVEYS[0], areaId: "a6" })).toThrow(/not open/);
-  expect(() => addSurvey({ ...SURVEYS[0], areaId: "zz" })).toThrow(/not open/);
+  signIn("pamo1");
+  expect(() => addSurvey({ ...SURVEYS[0], status: "Uploaded", areaId: "a6" })).toThrow(/not open/);
+  expect(() => addSurvey({ ...SURVEYS[0], status: "Uploaded", areaId: "zz" })).toThrow(/not open/);
 });
 
 describe("height presets (UC-17)", () => {
   const as = (u: string) => localStorage.setItem("cw_user", u);
   const form = { name: "Tow height 3 m", heightM: 3, swathM: 4, swathRangeM: 0.2, laybackM: 8, calibratedOn: "2026-12-01", active: true };
-  const upload = (presetId?: string) => addSurvey({ ...SURVEYS[0], details: { presetId, secchiM: 8, visibilityM: 8, depthMin: 3, depthMax: 9, plannedSections: 5, crew: ["A"], sourceKind: "sbps", positionSource: "gpx", videos: [] } });
+  const gpx = { name: "t.gpx", points: 100, distanceM: 8000, start: "2026-12-01T01:00:00Z", end: "2026-12-01T01:30:00Z" };
+  const upload = (presetId?: string, withGpx = true) => { as("pamo1"); return addSurvey({ ...SURVEYS[0], status: "Uploaded", details: { presetId, secchiM: 8, visibilityM: 8, depthMin: 3, depthMax: 9, plannedSections: 5, crew: ["A"], sourceKind: "sbps", positionSource: "gpx", videos: [], ...(withGpx ? { gpx } : {}) } }); };
   test("admin creates and edits a preset; logged with its swath", () => {
     as("admin1");
     const p = savePreset({ ...form, name: " Tow height 3 m " });
@@ -420,9 +438,11 @@ describe("height presets (UC-17)", () => {
     savePreset({ ...form, name: "Renamed", swathM: 9 }, "p1");
     expect(surveys().find((x) => x.id === s.id)!.details!.preset).toMatchObject({ name: "Tow height 1.5 m", swathM: 2 });
   });
-  test("tier A needs an active preset that exists", () => {
+  test("tier A needs an active preset that exists and a GPX track; the system assigns the tier", () => {
+    expect(upload("p1").tier).toBe("A");
     expect(() => upload("zz")).toThrow(/preset/);
-    expect(() => upload()).toThrow(/preset/);
+    expect(upload().tier).not.toBe("A"); // no preset: computed, not refused
+    expect(upload("p1", false).tier).not.toBe("A"); // no GPX
     as("admin1");
     savePreset({ ...form, active: false }, "p1");
     expect(() => upload("p1")).toThrow(/preset/);
@@ -460,4 +480,67 @@ test("loadDemoData adds missing demo rows and keeps saved ones", () => {
   expect(presets().length).toBeGreaterThan(0);
   loadDemoData();
   expect(surveys().length).toBe(SURVEYS.length + 1);
+});
+
+describe("role guards", () => {
+  const maria = () => users().find((u) => u.username === "maria.santos")!.id;
+  test("setStatus and createStaff are refused for anyone but an active administrator", async () => {
+    for (const u of ["pamo1", "analyst1", "volunteer1", "nobody"]) {
+      signIn(u);
+      expect(() => setStatus(maria(), "approved")).toThrow(/administrator/);
+      await expect(createStaff(staff)).rejects.toThrow(/administrator/);
+    }
+    localStorage.removeItem("cw_user");
+    expect(() => setStatus(maria(), "approved")).toThrow(/administrator/);
+    expect(users().find((u) => u.id === maria())!.status).toBe("pending");
+    expect(usernameTaken("juan.cruz")).toBe(false);
+    expect(auditLog()).toEqual([]);
+  });
+  test("saveSettings and resetSettings are refused for anyone but an active analyst", () => {
+    const mine = { ...AIMS_2024, name: "SBPS 2027" };
+    signIn("analyst1"); saveSettings(mine);
+    for (const u of ["admin1", "pamo1", "volunteer1", "nobody"]) {
+      signIn(u);
+      expect(() => saveSettings({ ...mine, name: "Other" })).toThrow(/analyst/);
+      expect(() => resetSettings()).toThrow(/analyst/);
+    }
+    expect(getSettings().name).toBe("SBPS 2027");
+  });
+  test("simulateProcessing is refused for a volunteer who did not upload the survey, and for an administrator", () => {
+    signIn("admin1"); setStatus(maria(), "approved");
+    signIn("volunteer1");
+    const s = addSurvey({ ...SURVEYS[0], status: "Uploaded" });
+    for (const u of ["maria.santos", "admin1", "nobody"]) { signIn(u); expect(() => simulateProcessing(s.id)).toThrow(/PAMO, an analyst or the volunteer/); }
+    expect(surveys().find((x) => x.id === s.id)!.status).toBe("Uploaded");
+    signIn("volunteer1");
+    simulateProcessing(s.id);
+    expect(surveys().find((x) => x.id === s.id)!.status).toBe("Pending Review");
+  });
+  test("addSurvey refuses any status but Created or Uploaded and records the signed-in user as uploader", () => {
+    signIn("pamo1");
+    for (const status of ["Official", "Pending Review", "Approved"] as const) expect(() => addSurvey({ ...SURVEYS[0], status })).toThrow(/Created or Uploaded/);
+    const s = addSurvey({ ...SURVEYS[0], status: "Uploaded", uploadedBy: "analyst1" });
+    expect(s.uploadedBy).toBe("pamo1");
+    expect(auditLog()[0]).toMatchObject({ user: "pamo1", action: "Survey created", target: s.id });
+  });
+  test("register refuses an invalid form and saves nothing", async () => {
+    const before = users().length;
+    await expect(register({ ...good, email: "x" })).rejects.toThrow(/invalid/);
+    await expect(register({ ...good, confirm: "different1" })).rejects.toThrow(/invalid/);
+    expect(users()).toHaveLength(before);
+  });
+  test("a damaged surveys value reads as an empty list", () => {
+    localStorage.setItem("cw_surveys", "{not json");
+    expect(surveys()).toEqual([]);
+  });
+  test("40 planned sections of 100 m² make 2 tow segments (4,000 m²)", () => {
+    signIn("pamo1");
+    const gpx = { name: "t.gpx", points: 100, distanceM: 8000, start: "2026-12-01T01:00:00Z", end: "2026-12-01T01:30:00Z" };
+    const s = addSurvey({ ...SURVEYS[0], status: "Uploaded", details: { presetId: "p1", depthMin: 3, depthMax: 9, plannedSections: 40, crew: ["A"], sourceKind: "sbps", positionSource: "gpx", videos: [], gpx } });
+    expect(s.tier).toBe("A");
+    simulateProcessing(s.id);
+    const done = surveys().find((x) => x.id === s.id)!;
+    expect(done.segments).toHaveLength(2);
+    expect(done.areaM2).toBe(4000);
+  });
 });

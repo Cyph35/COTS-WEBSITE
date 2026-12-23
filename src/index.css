@@ -13,7 +13,7 @@ button, a, input, select { min-height: 44px; }
 .card { background: #fff; border: 1px solid var(--color-line); border-radius: 8px; }
 .num { font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-#root .leaflet-container { background: #dce8ee; font-family: var(--font-sans); }
+#root .leaflet-container { background: #dce8ee; font-family: var(--font-sans); isolation: isolate; } /* keeps map panes (z 400+) under the phone menu */
 .map-label { font-weight: 600; font-size: 12px; color: var(--color-ink); background: #fff; border: 1px solid var(--color-line); border-radius: 4px; box-shadow: none; }
 .leaflet-control-attribution { font-size: 10px; color: var(--color-muted); }
 .map-place { white-space: nowrap; pointer-events: none; }

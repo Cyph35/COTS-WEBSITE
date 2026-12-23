@@ -7,7 +7,9 @@ beforeEach(async () => { window.matchMedia = () => ({ matches: true }) as MediaQ
 test("a signed-in user who is deactivated is signed out at the next page change", async () => {
   render(<App />);
   expect(await screen.findByRole("heading", { name: "Surveys" })).toBeTruthy();
-  setStatus(users().find((u) => u.username === "pamo1")!.id, "deactivated"); // admin acts in another tab
+  localStorage.setItem("cw_user", "admin1"); // admin acts in another tab
+  setStatus(users().find((u) => u.username === "pamo1")!.id, "deactivated");
+  localStorage.setItem("cw_user", "pamo1");
   fireEvent.click(screen.getAllByRole("link", { name: /Upload survey/ })[0]);
   expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
   expect(localStorage.getItem("cw_user")).toBeNull();
@@ -15,6 +17,7 @@ test("a signed-in user who is deactivated is signed out at the next page change"
 
 test("a user who must change the password sees only the change-password page until done", async () => {
   const { createStaff } = await import("./store");
+  localStorage.setItem("cw_user", "admin1");
   const { tempPassword } = await createStaff({ name: "Juan Cruz", email: "j@example.org", org: "PAMO", location: "Alabel", username: "juan.cruz", role: "pamo" });
   localStorage.setItem("cw_user", "juan.cruz");
   render(<App />);
@@ -24,6 +27,12 @@ test("a user who must change the password sees only the change-password page unt
   fireEvent.change(screen.getByLabelText(/^New password/), { target: { value: "newpass123" } });
   fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "newpass123" } });
   fireEvent.click(screen.getByRole("button", { name: "Save password" }));
+  expect(await screen.findByRole("heading", { name: "Surveys" })).toBeTruthy();
+});
+
+test("a damaged surveys value does not crash the Surveys page", async () => {
+  localStorage.setItem("cw_surveys", "{not json");
+  render(<App />);
   expect(await screen.findByRole("heading", { name: "Surveys" })).toBeTruthy();
 });
 

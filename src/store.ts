@@ -2,6 +2,7 @@ import { AREAS, PRESETS, SEED_USERS, SURVEYS, type AccountStatus, type Area, typ
 import { centroid, validateArea, type AreaForm } from "./logic/areas";
 import { localToday, validatePreset, type PresetForm } from "./logic/presets";
 import { validateRegistration, type RegisterForm } from "./logic/register";
+import { expectedTier } from "./logic/tier";
 import { AIMS_2024, validateSet, type ThresholdSet } from "./logic/levels";
 import { demoFrames, recount, validBox, type Box } from "./logic/draft";
 import { surveyReport } from "./logic/report";
@@ -13,7 +14,11 @@ const KEY = "cw_users";
 const sha256 = async (t: string) =>
   [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("cotswatch:" + t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-export const users = (): User[] => JSON.parse(localStorage.getItem(KEY) ?? "[]");
+// A damaged value reads as its default, so hand-edited or old browser data never leaves a blank page.
+const read = <T>(key: string, fallback: T): T => { try { return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback; } catch { return fallback; } };
+export const users = (): User[] => read(KEY, []);
+// The signed-in account, if it is active and has one of these roles.
+const me = (...roles: Role[]) => users().find((u) => u.username === localStorage.getItem("cw_user") && u.status === "approved" && roles.includes(u.role));
 const save = (u: User[]) => localStorage.setItem(KEY, JSON.stringify(u));
 
 // Append-only audit log: who did what, to what, and when. Never holds a password. Written only after a change succeeds.
@@ -30,18 +35,26 @@ export const usernameTaken = (n: string) => users().some((u) => u.username.toLow
 export const resetDemo = () => { localStorage.removeItem(AKEY); localStorage.removeItem(RKEY); localStorage.removeItem(ZKEY); localStorage.removeItem(PKEY); localStorage.removeItem("cw_settings"); localStorage.removeItem(KEY); localStorage.removeItem("cw_surveys"); localStorage.removeItem("cw_user"); };
 
 const SKEY = "cw_surveys";
-export const surveys = (): Survey[] => JSON.parse(localStorage.getItem(SKEY) ?? "[]");
+export const surveys = (): Survey[] => read(SKEY, []);
 export function addSurvey(s: Omit<Survey, "id">): Survey {
+  const user = me("pamo", "analyst", "volunteer");
+  if (!user) throw new Error("Only an active PAMO, analyst or volunteer account can upload a survey.");
+  if (s.status !== "Created" && s.status !== "Uploaded") throw new Error("A new survey starts as Created or Uploaded.");
   if (areas().find((a) => a.id === s.areaId)?.status !== "open") throw new Error("This survey area is not open. Choose an Open area.");
-  const me = users().find((u) => u.username === localStorage.getItem("cw_user"));
-  const volunteer = me?.role === "volunteer";
-  if (volunteer && !me.trained && s.tier !== "C") throw new Error("Your account is not marked as trained, so this report can only be tier C. Check the expected result and send it again.");
+  const volunteer = user.role === "volunteer", untrained = volunteer && !user.trained;
+  // A volunteer's source comes from the account, as in the form, so a stale form cannot label an untrained report as trained.
+  if (volunteer) s = { ...s, source: untrained ? "public" : "volunteer", ...(s.details ? { details: { ...s.details, sourceKind: untrained ? "public" : "trained_volunteer" } } : {}) };
   // The preset is copied onto the survey, so a later recalibration never changes the area of an earlier survey.
   const preset = s.details?.presetId ? presets().find((p) => p.id === s.details!.presetId && p.active) : undefined;
-  if (s.details && !preset && (s.details.presetId || s.tier === "A")) throw new Error("This height preset is not available. Choose an active preset.");
+  if (s.details?.presetId && !preset) throw new Error("This height preset is not available. Choose an active preset.");
+  // The system assigns the tier (manuscript 3.4.3); the caller's value is only kept for rows without upload details.
+  const d = s.details, hasGpx = d?.positionSource === "gpx" && !!d.gpx;
+  const tier = untrained ? "C" : d ? expectedTier({ hasGpx, hasPreset: hasGpx && !!preset, pathLengthM: d.pathLengthM, source: d.sourceKind, filmedMethod: d.filmedMethod }).tier : s.tier;
   const list = surveys();
   const n = list.reduce((m, x) => Math.max(m, Number(x.id.slice(2)) || 0), 0) + 1;
-  const row = { ...s, ...(preset ? { details: { ...s.details!, preset } } : {}), ...(volunteer ? { uploadedBy: me.username } : {}), id: `sv${String(n).padStart(2, "0")}` };
+  // A new survey has no review, report, Draft edits or frames, whatever the caller sends.
+  const { review: _r, report: _p, editedBy: _e, frames: _f, ...fresh } = s;
+  const row = { ...fresh, tier, ...(preset ? { details: { ...s.details!, preset } } : {}), uploadedBy: user.username, id: `sv${String(n).padStart(2, "0")}` };
   localStorage.setItem(SKEY, JSON.stringify([...list, row]));
   audit("Survey created", row.id, `${row.areaId}, ${row.status}`);
   return row;
@@ -183,9 +196,10 @@ export function finishDraft(id: string) {
 // shortcut: demo stand-in for the processing worker (backend plan A4); counts are made up but repeatable per survey id.
 // Upgrade: the worker sets these from the real detector and tracker, and this function goes.
 export function simulateProcessing(id: string) {
-  if (!localStorage.getItem("cw_user")) throw new Error("Sign in first.");
+  const user = me("pamo", "analyst", "volunteer");
   const s = surveys().find((x) => x.id === id);
   if (!s) throw new Error("Survey not found.");
+  if (!user || (user.role === "volunteer" && s.uploadedBy !== user.username)) throw new Error("Only PAMO, an analyst or the volunteer who uploaded it can start processing.");
   if (s.status !== "Uploaded" && s.status !== "Processing") throw new Error(`This survey is not waiting for processing (status: ${s.status}).`);
   let seed = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) >>> 0; return (seed >>> 16) % n; };
@@ -193,7 +207,8 @@ export function simulateProcessing(id: string) {
   let done: Survey;
   if (s.tier === "A") {
     const swath = d?.preset?.swathM ?? 2;
-    const n = d?.plannedSections ?? Math.max(1, Math.floor(((d?.pathLengthM ?? 16000 / swath) * swath) / 2000));
+    // Planned sections are 100 m² each, so 20 make one 2,000 m² tow segment.
+    const n = Math.max(1, Math.floor(d?.plannedSections ? d.plannedSections / 20 : ((d?.pathLengthM ?? 16000 / swath) * swath) / 2000));
     const segments = Array.from({ length: n }, () => rnd(4));
     done = { ...s, segments, areaM2: n * 2000, cots: segments.reduce((a, b) => a + b, 0) };
   } else done = { ...s, cots: 1 + rnd(15), ...(s.tier === "B" ? { pathM: d?.pathLengthM ?? 1000 + rnd(10) * 100 } : {}) };
@@ -221,6 +236,7 @@ export async function initStore() {
 
 export async function register(f: RegisterForm): Promise<User> {
   const list = users();
+  if (Object.keys(validateRegistration(f, () => false)).length) throw new Error("invalid registration");
   if (usernameTaken(f.username)) throw new Error("username taken");
   const u: User = { id: `u${list.length + 1}`, username: f.username.trim(), passHash: await sha256(f.password), name: f.name.trim(), email: f.email.trim(),
     role: "volunteer" as Role, org: f.org.trim(), location: f.location.trim(), status: "pending", trained: false, createdAt: new Date().toISOString().slice(0, 10) };
@@ -233,6 +249,7 @@ export async function register(f: RegisterForm): Promise<User> {
 const NEXT: Record<AccountStatus, AccountStatus[]> = { pending: ["approved", "rejected"], approved: ["deactivated"], deactivated: ["approved"], rejected: [] };
 // Accounts are never deleted, only deactivated. The last active admin cannot be switched off, or nobody could manage accounts.
 export function setStatus(id: string, status: AccountStatus) {
+  if (!me("admin")) throw new Error("Only an active administrator can change an account.");
   const list = users(), u = list.find((x) => x.id === id);
   if (!u) throw new Error("no such account");
   if (!NEXT[u.status].includes(status)) throw new Error(`${u.status} to ${status} not allowed`);
@@ -253,13 +270,14 @@ export const isLastAdmin = (u: User, list = users()) => u.role === "admin" && u.
 
 // Active threshold set (manuscript Section 3.5.3: the engine reads it; no limit lives in program code).
 const TKEY = "cw_settings";
-export const getSettings = (): ThresholdSet => JSON.parse(localStorage.getItem(TKEY) ?? "null") ?? AIMS_2024;
+export const getSettings = (): ThresholdSet => read(TKEY, AIMS_2024);
 export function saveSettings(s: ThresholdSet) {
+  if (!me("analyst")) throw new Error("Only an active analyst can change the settings.");
   if (Object.keys(validateSet(s)).length) throw new Error("invalid settings");
   localStorage.setItem(TKEY, JSON.stringify({ ...s, name: s.name.trim() }));
   audit("Settings saved", s.name.trim(), `limits ${s.limits.join(" / ")}; segment ${s.segmentM2} m²; minimum ${s.minAreaM2} m²; ${s.minSites} sites; period ${s.period ? `${s.period.from} to ${s.period.to}` : "all"}`);
 }
-export const resetSettings = () => { if (localStorage.getItem(TKEY) === null) return; localStorage.removeItem(TKEY); audit("Settings reset to default", AIMS_2024.name); };
+export const resetSettings = () => { if (!me("analyst")) throw new Error("Only an active analyst can change the settings."); if (localStorage.getItem(TKEY) === null) return; localStorage.removeItem(TKEY); audit("Settings reset to default", AIMS_2024.name); };
 
 // "Start fresh": empty lists (not missing keys), so initStore does not add the demo data back.
 export const startFresh = () => { resetDemo(); localStorage.setItem(ZKEY, "[]"); localStorage.setItem(PKEY, "[]"); localStorage.setItem(KEY, "[]"); localStorage.setItem(SKEY, "[]"); };
@@ -283,6 +301,7 @@ const STAFF_ROLES: Role[] = ["pamo", "analyst", "admin"];
 const ALNUM = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"; // no 0/O, 1/l/I: read aloud or copied by hand
 const tempPw = () => [...crypto.getRandomValues(new Uint32Array(12))].map((n) => ALNUM[n % ALNUM.length]).join("");
 export async function createStaff(f: StaffForm): Promise<{ user: User; tempPassword: string }> {
+  if (!me("admin")) throw new Error("Only an active administrator can add staff accounts.");
   if (!STAFF_ROLES.includes(f.role)) throw new Error("role must be pamo, analyst or admin");
   if (!/^[a-z0-9._-]{3,30}$/i.test(f.username.trim())) throw new Error("username: 3 to 30 letters, numbers, dot, dash or underscore");
   const tempPassword = tempPw(), passHash = await sha256(tempPassword);

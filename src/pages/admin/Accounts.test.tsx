@@ -52,11 +52,12 @@ test("admin adds a staff account and sees the temporary password once", async ()
 });
 
 test("staff form shows errors and creates nothing when empty", () => {
+  const before = users().length;
   mount();
   fireEvent.click(screen.getByRole("button", { name: "Add staff account" }));
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
   expect(screen.getAllByRole("alert").length).toBeGreaterThan(3);
-  expect(users()).toHaveLength(6);
+  expect(users()).toHaveLength(before);
 });
 
 test("reset password asks first, then shows the new temporary password once", async () => {

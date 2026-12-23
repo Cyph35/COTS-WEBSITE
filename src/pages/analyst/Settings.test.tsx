@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { getSettings, initStore } from "../../store";
 import Settings from "./Settings";
 
-beforeEach(async () => { localStorage.clear(); await initStore(); });
+beforeEach(async () => { localStorage.clear(); await initStore(); localStorage.setItem("cw_user", "analyst1"); });
 const set = (l: RegExp, v: string) => fireEvent.change(screen.getByLabelText(l), { target: { value: v } });
 
 test("analyst saves a renamed threshold set", () => {

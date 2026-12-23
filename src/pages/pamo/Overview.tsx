@@ -7,7 +7,7 @@ import type { LevelKey } from "../../logic/levels";
 import LevelMap from "../../LevelMap";
 import SiteTable from "../../SiteTable";
 
-const fmt = (d?: string) => (d ? new Date(d).toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric" }) : "No survey yet");
+const fmt = (d?: string) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric" }) : "No survey yet");
 const SHOWN: LevelKey[] = ["severe", "established", "potential", "no", "none"];
 
 export default function Overview() {
