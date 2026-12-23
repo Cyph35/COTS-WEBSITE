@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth";
 import { FILMED, type Survey as SurveyRow } from "../data/seed";
-import { TierBadge } from "../levelStyle";
-import { areas, isOwnSurvey, openDraft, reprocessSurvey, reviewSurvey, simulateFailure, simulateProcessing, surveys } from "../store";
+import { LevelBadge, TierBadge } from "../levelStyle";
+import { provisionalRange } from "../logic/levels";
+import { areas, getSettings, isOwnSurvey, openDraft, reprocessSurvey, reviewSurvey, simulateFailure, simulateProcessing, surveys } from "../store";
 import { downloadCsv } from "./ReportPage";
 import { DemoButton, Field, inputCls } from "../ui";
 
@@ -12,7 +13,9 @@ const btn = "h-9 rounded-md px-4 text-sm font-semibold";
 // Shows what was saved, and lets an analyst approve or reject a survey waiting for review.
 // Keyed by id, so moving to another survey starts with fresh state.
 // `provisional`: FR-09's provisional level range of an unreviewed tier A survey, from the level method (src/logic/levels.ts).
-export default function SurveyPage({ provisional }: { provisional?: (s: SurveyRow) => ReactNode }) { const { id } = useParams(); return <Survey key={id} id={id} provisional={provisional} />; }
+// Default: the range from the automated count, computed now and never stored (manuscript 3.5.3, rule four).
+const unreviewed = (s: SurveyRow) => { const r = provisionalRange(s, getSettings()); return r && <LevelBadge level={r.low} to={r.high} />; };
+export default function SurveyPage({ provisional = unreviewed }: { provisional?: (s: SurveyRow) => ReactNode }) { const { id } = useParams(); return <Survey key={id} id={id} provisional={provisional} />; }
 
 function Survey({ id, provisional }: { id?: string; provisional?: (s: SurveyRow) => ReactNode }) {
   const me = useAuth().user;

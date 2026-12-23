@@ -301,7 +301,7 @@ export function saveSettings(s: ThresholdSet) {
   if (!me("analyst")) throw new Error("Only an active analyst can change the settings.");
   if (Object.keys(validateSet(s)).length) throw new Error("invalid settings");
   localStorage.setItem(TKEY, JSON.stringify({ ...s, name: s.name.trim() }));
-  audit("Settings saved", s.name.trim(), `limits ${s.limits.join(" / ")}; segment ${s.segmentM2} m²; minimum ${s.minAreaM2} m²; ${s.minSites} sites; period ${s.period ? `${s.period.from} to ${s.period.to}` : "all"}`);
+  audit("Settings saved", s.name.trim(), `limits ${s.limits.join(" / ")}; ${s.minSites} sites; period ${s.period ? `${s.period.from} to ${s.period.to}` : "all"}`);
 }
 export const resetSettings = () => { if (!me("analyst")) throw new Error("Only an active analyst can change the settings."); if (localStorage.getItem(TKEY) === null) return; localStorage.removeItem(TKEY); audit("Settings reset to default", AIMS_2024.name); };
 
