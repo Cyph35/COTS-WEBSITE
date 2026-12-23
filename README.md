@@ -41,6 +41,7 @@ Buttons with an amber **DEMO** tag exist only for the presentation. They call th
 | Sign-in page | Restore demo data / Start fresh | Demo set back, or an empty system (first administrator screen) |
 | Upload survey, New report | Fill demo form | Fills a towed survey: 33 min video, 8.2 km GPS track (tier A) |
 | Survey page after upload | Run processing | Simulates the processing computer, then the survey waits for review |
+| Survey page after upload | Simulate failure | Makes the processing stage fail: the survey is Failed with the error, and PAMO or an analyst can **Reprocess** |
 | Reports (analyst) | Generate demo area report | Area report for the area with the most approved surveys |
 | Overview, Surveys, Sites, Presets (when empty) | Load demo data | Adds the missing demo areas, presets and surveys |
 | First administrator screen | Fill demo administrator | Fills the form |
@@ -55,10 +56,13 @@ Before you start: on the sign-in page, click **Restore demo data**.
    - Point out the level counts, *Needs attention*, and the site ranking.
 2. **Upload and process** (still `pamo1`)
    - **Upload survey** → **Fill demo form** → **Upload and analyze**.
-   - On the survey page, **Run processing**: the four stages run, then the count, surveyed area and tow sections appear.
+   - On the survey page, **Simulate failure** first: the survey is **Failed** and shows the error. **Reprocess** puts it back to Processing (PAMO and analysts only; a volunteer sees the error but not the button).
+   - **Run processing**: the four stages run, then the count, surveyed area and tow sections appear.
    - **Open Draft**: add or remove a box on a frame, then **Finish editing**. The count changes by one per box.
 3. **Review as analyst** (sign out, `analyst1`)
-   - **Surveys** → open **sv08** (uploaded by PAMO) → **Approve survey** → **Generate reports** → the PDF view and CSV.
+   - **Surveys** → open **sv08** (uploaded by PAMO) → **Approve survey**. Approval makes the report in the same step: sv08 (tier A) becomes **Official**, and **View report (PDF)** and **Download CSV** appear. The Draft frames are deleted; the counts stay.
+   - Open **sv10** (tier B) → **Approve survey**: it gets its report but stays Approved, unverified. A rejected survey (remarks required) gets no report.
+   - Open **sv06** (tier C): no density or level, only **COTS per minute of footage**.
    - Rule to mention: an analyst never approves a survey they uploaded or edited in Draft; the page then asks for another analyst.
    - **Reports** → **Generate demo area report**. **Site levels** and **Settings** show the AIMS (2024) thresholds.
 4. **Administration** (`admin1`)

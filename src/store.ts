@@ -52,8 +52,8 @@ export function addSurvey(s: Omit<Survey, "id">): Survey {
   const tier = untrained ? "C" : d ? expectedTier({ hasGpx, hasPreset: hasGpx && !!preset, pathLengthM: d.pathLengthM, source: d.sourceKind, filmedMethod: d.filmedMethod }).tier : s.tier;
   const list = surveys();
   const n = list.reduce((m, x) => Math.max(m, Number(x.id.slice(2)) || 0), 0) + 1;
-  // A new survey has no review, report, Draft edits or frames, whatever the caller sends.
-  const { review: _r, report: _p, editedBy: _e, frames: _f, ...fresh } = s;
+  // A new survey has no review, report, Draft edits, frames or failure, whatever the caller sends.
+  const { review: _r, report: _p, editedBy: _e, frames: _f, failure: _x, ...fresh } = s;
   const row = { ...fresh, tier, ...(preset ? { details: { ...s.details!, preset } } : {}), uploadedBy: user.username, id: `sv${String(n).padStart(2, "0")}` };
   localStorage.setItem(SKEY, JSON.stringify([...list, row]));
   audit("Survey created", row.id, `${row.areaId}, ${row.status}`);
@@ -75,23 +75,21 @@ export function reviewSurvey(id: string, decision: "Approved" | "Rejected", rema
   if (isOwnSurvey(s, me)) throw new Error("You uploaded or edited this survey, so another analyst must review it.");
   const r = remarks.trim().slice(0, 500);
   if (decision === "Rejected" && !r) throw new Error("Give remarks: say why the survey is rejected.");
-  localStorage.setItem(SKEY, JSON.stringify(list.map((x) => (x.id === id ? { ...x, status: decision, review: { by: me.username, at: new Date().toISOString(), decision, remarks: r } } : x))));
-  audit(decision === "Approved" ? "Survey approved" : "Survey rejected", id, r || undefined);
+  const at = new Date().toISOString();
+  // FR-16: the review frames leave online storage at approval or rejection; the counts stay.
+  const { frames: _f, ...rest } = s;
+  const reviewed: Survey = { ...rest, status: decision, review: { by: me.username, at, decision, remarks: r } };
+  const done = decision === "Approved" ? withReport(reviewed, me.username, at, list) : reviewed;
+  putSurvey(done);
+  audit(decision === "Approved" ? "Survey approved" : "Survey rejected", id, decision === "Approved" ? [`${done.status}, report generated`, r].filter(Boolean).join(": ") : r);
 }
 
-// Manuscript: approved surveys become Official once their PDF and CSV reports are generated; tier B and C stay Approved (unverified).
-export function generateReports(id: string) {
-  const me = users().find((u) => u.username === localStorage.getItem("cw_user") && u.role === "analyst" && u.status === "approved");
-  if (!me) throw new Error("Only an active analyst can generate reports.");
-  const s = surveys().find((x) => x.id === id);
-  if (!s) throw new Error("Survey not found.");
-  if (s.status !== "Approved" || s.report) throw new Error("Reports are generated once, for an Approved survey.");
-  const status = s.tier === "A" ? "Official" : "Approved";
-  const done: Survey = { ...s, status, report: { by: me.username, at: new Date().toISOString() } };
-  // Snapshot: a generated report never changes when later surveys, dates or settings change.
-  const rows = surveyReport(done, surveys().map((x) => (x.id === id ? done : x)), getSettings(), new Date(), areas());
-  putSurvey({ ...done, report: { ...done.report!, rows } });
-  audit("Reports generated", id, status);
+// UC-09 (decision D1): approval generates the official report in the same step. Tier A becomes Official; tier B and C stay
+// Approved (unverified). The rows are a snapshot: a report never changes when later surveys, dates or settings change.
+function withReport(s: Survey, by: string, at: string, list: Survey[]): Survey {
+  const done: Survey = { ...s, status: s.tier === "A" ? "Official" : "Approved", report: { by, at } };
+  const rows = surveyReport(done, list.map((x) => (x.id === s.id ? done : x)), getSettings(), new Date(), areas());
+  return { ...done, report: { by, at, rows } };
 }
 
 // Survey areas (UC-20): the demo list until an administrator saves one.
@@ -195,12 +193,16 @@ export function finishDraft(id: string) {
 
 // shortcut: demo stand-in for the processing worker (backend plan A4); counts are made up but repeatable per survey id.
 // Upgrade: the worker sets these from the real detector and tracker, and this function goes.
-export function simulateProcessing(id: string) {
+const queued = (id: string) => {
   const user = me("pamo", "analyst", "volunteer");
   const s = surveys().find((x) => x.id === id);
   if (!s) throw new Error("Survey not found.");
   if (!user || (user.role === "volunteer" && s.uploadedBy !== user.username)) throw new Error("Only PAMO, an analyst or the volunteer who uploaded it can start processing.");
   if (s.status !== "Uploaded" && s.status !== "Processing") throw new Error(`This survey is not waiting for processing (status: ${s.status}).`);
+  return s;
+};
+export function simulateProcessing(id: string) {
+  const s = queued(id);
   let seed = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) >>> 0; return (seed >>> 16) % n; };
   const d = s.details;
@@ -215,6 +217,22 @@ export function simulateProcessing(id: string) {
   putSurvey({ ...done, status: "Pending Review" });
   audit("Processing finished (demo)", id, `${done.cots} COTS`);
 }
+// UC-06 alternative path 6a: a stage fails, so the survey is Failed with the error message until someone reprocesses it.
+export function simulateFailure(id: string, reason = "Detection stage stopped: the video could not be decoded at 12:40.") {
+  const s = queued(id);
+  putSurvey({ ...s, status: "Failed", failure: { reason, at: new Date().toISOString() } });
+  audit("Processing failed (demo)", id, reason);
+}
+// UC-06 extension (Reprocess Failed Job): PAMO or an analyst queues the job again; the survey goes back to Processing.
+export function reprocessSurvey(id: string) {
+  if (!me("pamo", "analyst")) throw new Error("Only an active PAMO or analyst account can reprocess a survey.");
+  const s = surveys().find((x) => x.id === id);
+  if (!s) throw new Error("Survey not found.");
+  if (s.status !== "Failed") throw new Error(`Only a Failed survey can be reprocessed (status: ${s.status}).`);
+  const { failure: _x, ...rest } = s;
+  putSurvey({ ...rest, status: "Processing" });
+  audit("Survey reprocessed", id, s.failure?.reason);
+}
 export const restoreDemo = async () => { resetDemo(); await initStore(); };
 // Adds the demo areas, presets and surveys that are missing; keeps accounts and anything an administrator saved.
 export function loadDemoData() {
@@ -226,10 +244,18 @@ export function loadDemoData() {
 export async function initStore() {
   if (!localStorage.getItem(SKEY)) localStorage.setItem(SKEY, JSON.stringify(SURVEYS));
   // Demo rows saved by an older version have no uploader, which "My reports" needs.
-  else localStorage.setItem(SKEY, JSON.stringify(surveys().map((s) => {
-    const uploadedBy = s.uploadedBy ?? SURVEYS.find((d) => d.id === s.id && d.date === s.date && d.reporter === s.reporter)?.uploadedBy;
-    return uploadedBy ? { ...s, uploadedBy } : s;
-  })));
+  else {
+    const list = surveys();
+    localStorage.setItem(SKEY, JSON.stringify(list.map((s) => {
+      const uploadedBy = s.uploadedBy ?? SURVEYS.find((d) => d.id === s.id && d.date === s.date && d.reporter === s.reporter)?.uploadedBy;
+      const s1 = uploadedBy ? { ...s, uploadedBy } : s;
+      if (!["Approved", "Official", "Rejected"].includes(s1.status)) return s1;
+      // Decided rows saved by an older version lose their review frames (FR-16), and an Approved row gets the report
+      // that approval now makes (D1), so no survey is left waiting for a separate "Generate reports" step.
+      const { frames: _f, ...row } = s1;
+      return row.status === "Approved" && !row.report ? withReport(row, row.review?.by ?? "unknown", row.review?.at ?? new Date().toISOString(), list) : row;
+    })));
+  }
   if (localStorage.getItem(KEY)) return;
   save(await Promise.all(SEED_USERS.map(async ({ password, ...s }, i) => ({ ...s, id: `u${i + 1}`, passHash: await sha256(password) }))));
 }
