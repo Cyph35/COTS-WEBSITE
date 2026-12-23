@@ -1,0 +1,210 @@
+{
+  "_note": "Shared level cases for cots_counter/levels.py and the website. Manuscript 3.5.3, Table 14, 14a. T = N x 2000 / A; Garwood 95% interval; each band excludes its lower limit and includes its upper limit.",
+  "tow_area_m2": 2000,
+  "confidence": 0.95,
+  "range_cases": [
+    {
+      "count": 1,
+      "area_m2": 100,
+      "per_tow": 20.0,
+      "lower": 0.50635616,
+      "upper": 111.432867819,
+      "lower_level": "Established Outbreak",
+      "upper_level": "Severe Outbreak",
+      "range": "Established Outbreak to Severe Outbreak",
+      "source": "3.5.3 example: 1 COTS in 100 m² = 20 per tow, range 0.51 to 111"
+    },
+    {
+      "count": 2,
+      "area_m2": 20000,
+      "per_tow": 0.2,
+      "lower": 0.024220928,
+      "upper": 0.722468767,
+      "lower_level": "No Outbreak",
+      "upper_level": "Established Outbreak",
+      "range": "No Outbreak to Established Outbreak",
+      "source": "3.5.3 example: 2 COTS in 20,000 m² = 0.2 per tow, range 0.02 to 0.72"
+    },
+    {
+      "count": 11,
+      "area_m2": 100000,
+      "per_tow": 0.22,
+      "lower": 0.109823207,
+      "upper": 0.39364077,
+      "lower_level": "Potential Outbreak",
+      "upper_level": "Established Outbreak",
+      "range": "Potential Outbreak to Established Outbreak",
+      "source": "3.5.2 example: 11 COTS in 100,000 m² (50 tows) = 0.22 per tow"
+    },
+    {
+      "count": 0,
+      "area_m2": 100,
+      "per_tow": 0.0,
+      "lower": 0.0,
+      "upper": 73.777589082,
+      "lower_level": "No COTS Observed",
+      "upper_level": "Severe Outbreak",
+      "range": "No COTS Observed to Severe Outbreak",
+      "source": "Table 14a"
+    },
+    {
+      "count": 0,
+      "area_m2": 2000,
+      "per_tow": 0.0,
+      "lower": 0.0,
+      "upper": 3.688879454,
+      "lower_level": "No COTS Observed",
+      "upper_level": "Severe Outbreak",
+      "range": "No COTS Observed to Severe Outbreak",
+      "source": "Table 14a"
+    },
+    {
+      "count": 1,
+      "area_m2": 2000,
+      "per_tow": 1.0,
+      "lower": 0.025317808,
+      "upper": 5.571643391,
+      "lower_level": "No Outbreak",
+      "upper_level": "Severe Outbreak",
+      "range": "No Outbreak to Severe Outbreak",
+      "source": "Table 14a"
+    },
+    {
+      "count": 2,
+      "area_m2": 100,
+      "per_tow": 40.0,
+      "lower": 4.844185571,
+      "upper": 144.493753354,
+      "lower_level": "Severe Outbreak",
+      "upper_level": "Severe Outbreak",
+      "range": "Severe Outbreak",
+      "source": "Table 14a"
+    },
+    {
+      "count": 3,
+      "area_m2": 100,
+      "per_tow": 60.0,
+      "lower": 12.373442458,
+      "upper": 175.345461395,
+      "lower_level": "Severe Outbreak",
+      "upper_level": "Severe Outbreak",
+      "range": "Severe Outbreak",
+      "source": "Table 14a"
+    },
+    {
+      "count": 4,
+      "area_m2": 100,
+      "per_tow": 80.0,
+      "lower": 21.797307473,
+      "upper": 204.831773508,
+      "lower_level": "Severe Outbreak",
+      "upper_level": "Severe Outbreak",
+      "range": "Severe Outbreak",
+      "source": "Table 14a"
+    },
+    {
+      "count": 2,
+      "area_m2": 2000,
+      "per_tow": 2.0,
+      "lower": 0.242209279,
+      "upper": 7.224687668,
+      "lower_level": "Established Outbreak",
+      "upper_level": "Severe Outbreak",
+      "range": "Established Outbreak to Severe Outbreak",
+      "source": "Table 14a"
+    },
+    {
+      "count": 3,
+      "area_m2": 2000,
+      "per_tow": 3.0,
+      "lower": 0.618672123,
+      "upper": 8.76727307,
+      "lower_level": "Established Outbreak",
+      "upper_level": "Severe Outbreak",
+      "range": "Established Outbreak to Severe Outbreak",
+      "source": "Table 14a"
+    },
+    {
+      "count": 4,
+      "area_m2": 2000,
+      "per_tow": 4.0,
+      "lower": 1.089865374,
+      "upper": 10.241588675,
+      "lower_level": "Severe Outbreak",
+      "upper_level": "Severe Outbreak",
+      "range": "Severe Outbreak",
+      "source": "Table 14a"
+    },
+    {
+      "count": 0,
+      "area_m2": 100000,
+      "per_tow": 0.0,
+      "lower": 0.0,
+      "upper": 0.073777589,
+      "lower_level": "No COTS Observed",
+      "upper_level": "No Outbreak",
+      "range": "No COTS Observed to No Outbreak",
+      "source": "zero count, large area"
+    },
+    {
+      "count": 5,
+      "area_m2": 250000,
+      "per_tow": 0.04,
+      "lower": 0.012987891,
+      "upper": 0.093346657,
+      "lower_level": "No Outbreak",
+      "upper_level": "No Outbreak",
+      "range": "No Outbreak",
+      "source": "partial last segment: 125 tows"
+    },
+    {
+      "count": 7,
+      "area_m2": 1234.5,
+      "per_tow": 11.340623734,
+      "lower": 4.559518917,
+      "upper": 23.366019217,
+      "lower_level": "Severe Outbreak",
+      "upper_level": "Severe Outbreak",
+      "range": "Severe Outbreak",
+      "source": "partial segment area"
+    }
+  ],
+  "level_cases": [
+    {
+      "per_tow": 0,
+      "level": "No COTS Observed"
+    },
+    {
+      "per_tow": 1e-09,
+      "level": "No Outbreak"
+    },
+    {
+      "per_tow": 0.1,
+      "level": "No Outbreak"
+    },
+    {
+      "per_tow": 0.1000001,
+      "level": "Potential Outbreak"
+    },
+    {
+      "per_tow": 0.22,
+      "level": "Potential Outbreak"
+    },
+    {
+      "per_tow": 0.2200001,
+      "level": "Established Outbreak"
+    },
+    {
+      "per_tow": 1,
+      "level": "Established Outbreak"
+    },
+    {
+      "per_tow": 1.0000001,
+      "level": "Severe Outbreak"
+    },
+    {
+      "per_tow": 111,
+      "level": "Severe Outbreak"
+    }
+  ]
+}

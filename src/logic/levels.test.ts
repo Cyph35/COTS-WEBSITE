@@ -1,4 +1,4 @@
-import cases from "../../../tests/fixtures/levels_cases.json";
+import cases from "./levels_cases.json"; // copy of tests/fixtures/levels_cases.json; tests/test_levels.py keeps them identical
 import { AIMS_2024, bandsText, DEFAULT_SET, DUMAS_2020, inUnit, levelOf, levelRange, limitsOf, loadSet, percentileRank, perHectare, poissonInterval, provisionalRange, validateSet, withLimits } from "./levels";
 import { rangeLabel } from "../levelStyle";
 import { SURVEYS } from "../data/seed";
