@@ -32,7 +32,7 @@ export default function Overview() {
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <div><h1 className="text-xl font-semibold">Overview</h1>
-        <p className="mt-0.5 text-sm text-muted">Screening levels of the threshold set {set.name}, in {unit.text}, from approved tier A surveys only, as a range from the 95% interval of the count. Not corrected for detectability; outbreak decisions stay with SBPS analysts.</p></div>
+        <p className="mt-0.5 text-sm text-muted">Screening levels of the threshold set “{set.name}”, in {unit.text}, from approved tier A surveys only, as a range from the 95% interval of the count. Not corrected for detectability; outbreak decisions stay with SBPS analysts.</p></div>
       {!SURVEYS.length && <div className="card flex flex-wrap items-center justify-between gap-3 p-5"><p className="text-sm text-muted">No surveys yet. Load the demo areas, presets and surveys to show the dashboard.</p>
         <DemoButton onClick={() => { loadDemoData(); location.reload(); }}>Load demo data</DemoButton></div>}
 

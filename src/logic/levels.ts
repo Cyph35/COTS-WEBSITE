@@ -10,7 +10,7 @@ export interface Level { key: LevelKey; label: string; upTo?: number; below?: bo
 export type Unit = "tow" | "ha";
 export interface ThresholdSet {
   id: "dumas2020" | "aims2024"; // the published set it is based on
-  name: string; source: string; unit: Unit;
+  name: string; short: string; source: string; unit: Unit; // short: the published set, "AIMS (2024a)"
   levels: Level[]; // first is No COTS Observed (exactly 0), last has no upper limit
   minSites: number; // sites needed for a rank
   period: { from: string; to: string } | null; // comparison period (YYYY-MM-DD), set by SBPS-PAMO; null = all approved surveys up to today
@@ -24,23 +24,23 @@ export const UNITS: Record<Unit, { m2: number; text: string; short: string }> = 
 };
 
 const NONE: Level = { key: "none", label: "No COTS Observed", upTo: 0 };
-// Team decision of 2026-12-23: the prototype uses Dumas et al. (2020) until the consultation with SBPS-PAMO.
+// Decision D5 (2026-12-23): AIMS (2024a) per tow is the system default, as in the manuscript; Dumas et al. (2020) per ha stays selectable.
 // "below 15", "15 to 100", "above 100": 15 itself is Potential, 100 itself is still Potential.
 export const DUMAS_2020: ThresholdSet = {
-  id: "dumas2020", name: "Dumas et al. (2020)", unit: "ha", minSites: 5, period: null,
+  id: "dumas2020", name: "Dumas et al. (2020)", short: "Dumas et al. (2020)", unit: "ha", minSites: 5, period: null,
   source: "Dumas, P., et al. (2020). Citizen science, a promising tool for detecting and monitoring outbreaks of the crown-of-thorns starfish Acanthaster spp. Scientific Reports, 10, Article 291.",
   levels: [NONE, { key: "no", label: "Non-outbreak", upTo: 15, below: true }, { key: "potential", label: "Potential outbreak", upTo: 100 },
     { key: "severe", label: "Confirmed outbreak" }],
 };
-// AIMS (2024a): above 0 to 0.1, above 0.1 to 0.22, above 0.22 to 1, above 1 COTS per tow.
+// AIMS (2024a): above 0 to 0.1, above 0.1 to 0.22, above 0.22 to 1, above 1 COTS per tow. Named as in manuscript 1.4 and 3.5.3.
 export const AIMS_2024: ThresholdSet = {
-  id: "aims2024", name: "AIMS (2024)", unit: "tow", minSites: 5, period: null,
+  id: "aims2024", name: "AIMS (2024a): system default threshold set", short: "AIMS (2024a)", unit: "tow", minSites: 5, period: null,
   source: "Australian Institute of Marine Science. (2024a). Annual summary report of the Great Barrier Reef coral reef condition 2023–2024.",
   levels: [NONE, { key: "no", label: "No Outbreak", upTo: 0.1 }, { key: "potential", label: "Potential Outbreak", upTo: 0.22 },
     { key: "established", label: "Established Outbreak", upTo: 1 }, { key: "severe", label: "Severe Outbreak" }],
 };
 export const SETS = { dumas2020: DUMAS_2020, aims2024: AIMS_2024 };
-export const DEFAULT_SET = DUMAS_2020;
+export const DEFAULT_SET = AIMS_2024;
 
 /** The editable limits: every upper limit after 0. */
 export const limitsOf = (s: ThresholdSet) => s.levels.slice(1, -1).map((l) => l.upTo!);
@@ -54,10 +54,14 @@ export function loadSet(raw: unknown): ThresholdSet {
   const base = r.id ? SETS[r.id] : Array.isArray(r.limits) ? AIMS_2024 : undefined;
   if (!base) return DEFAULT_SET;
   const limits = Array.isArray(r.limits) ? r.limits : r.levels ? limitsOf(r as ThresholdSet) : limitsOf(base);
-  const old = !r.id && r.name === "AIMS (2024): system default threshold set"; // the old default's name
+  // A name the published set had before always held its published values (validateSet), so it reads as today's name.
+  const old = namesOf(base).includes(r.name ?? "");
   const s = withLimits({ ...base, name: old ? base.name : r.name ?? base.name, minSites: r.minSites ?? base.minSites, period: r.period ?? null }, limits);
   return Object.keys(validateSet(s)).length ? base : s;
 }
+
+// The published set's own names, today's and earlier ones; a set with changed values may use none of them.
+const namesOf = (b: ThresholdSet) => [b.name, b.short, ...(b.id === "aims2024" ? ["AIMS (2024)", "AIMS (2024): system default threshold set"] : [])];
 
 /** Manuscript Table 31 rules. A set whose values differ from its published set needs its own name, so results under different sets are never mixed. */
 export function validateSet(s: ThresholdSet): Partial<Record<"name" | "limits" | "minSites" | "period", string>> {
@@ -65,7 +69,7 @@ export function validateSet(s: ThresholdSet): Partial<Record<"name" | "limits" |
   const base = SETS[s.id], lim = limitsOf(s), pos = (x: number) => Number.isFinite(x) && x > 0;
   const same = limitsOf(base).every((x, i) => x === lim[i]) && s.minSites === base.minSites;
   if (!s.name.trim()) e.name = "Enter a name for this threshold set.";
-  else if (s.name.trim() === base.name && !same) e.name = "Changed values need a new name, so results under different sets are not mixed.";
+  else if (namesOf(base).includes(s.name.trim()) && !same) e.name = "Changed values need a new name, so results under different sets are not mixed.";
   if (lim.length !== limitsOf(base).length || !lim.every(pos) || !lim.every((x, i) => i === 0 || lim[i - 1] < x)) e.limits = "Limits must be positive and increasing.";
   if (!Number.isInteger(s.minSites) || s.minSites < 5) e.minSites = "Must be a whole number, at least 5.";
   if (s.period && !(s.period.from && s.period.to && s.period.from < s.period.to)) e.period = "The period must start before it ends.";

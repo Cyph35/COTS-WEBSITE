@@ -3,7 +3,8 @@ import { centroid, validateArea, type AreaForm } from "./logic/areas";
 import { localToday, validatePreset, type PresetForm } from "./logic/presets";
 import { validateRegistration, type RegisterForm } from "./logic/register";
 import { expectedTier } from "./logic/tier";
-import { DEFAULT_SET, limitsOf, loadSet, SETS, UNITS, validateSet, type ThresholdSet } from "./logic/levels";
+import { DEFAULT_SET, limitsOf, SETS, UNITS, validateSet, type ThresholdSet } from "./logic/levels";
+import { loadSettings, validateProcessing, type Processing, type Settings } from "./logic/settings";
 import { demoFrames, recount, validBox, type Box } from "./logic/draft";
 import { surveyReport } from "./logic/report";
 import { buildAreaReport, type AreaReport } from "./logic/areaReport";
@@ -296,12 +297,14 @@ export const isLastAdmin = (u: User, list = users()) => u.role === "admin" && u.
 
 // Active threshold set (manuscript Section 3.5.3: the engine reads it; no limit lives in program code).
 const TKEY = "cw_settings";
-export const getSettings = (): ThresholdSet => loadSet(read(TKEY, null));
-export function saveSettings(s: ThresholdSet) {
+export const getSettings = (): Settings => loadSettings(read(TKEY, null));
+/** Processing values left out keep their saved values. */
+export function saveSettings(set: ThresholdSet & Partial<Processing>) {
   if (!me("analyst")) throw new Error("Only an active analyst can change the settings.");
-  if (Object.keys(validateSet(s)).length) throw new Error("invalid settings");
+  const { draftIntervalS, sampleFps, boundaryFlagM } = getSettings(), s = { draftIntervalS, sampleFps, boundaryFlagM, ...set };
+  if (Object.keys({ ...validateSet(s), ...validateProcessing(s) }).length) throw new Error("invalid settings");
   localStorage.setItem(TKEY, JSON.stringify({ ...s, name: s.name.trim() }));
-  audit("Settings saved", s.name.trim(), `set ${SETS[s.id].name}; limits ${limitsOf(s).join(" / ")} ${UNITS[s.unit].text}; ${s.minSites} sites; period ${s.period ? `${s.period.from} to ${s.period.to}` : "all"}`);
+  audit("Settings saved", s.name.trim(), `set ${SETS[s.id].short}; limits ${limitsOf(s).join(" / ")} ${UNITS[s.unit].text}; ${s.minSites} sites; period ${s.period ? `${s.period.from} to ${s.period.to}` : "all"}; Draft interval ${s.draftIntervalS} s; sampling ${s.sampleFps} fps; boundary flag ${s.boundaryFlagM} m`);
 }
 export const resetSettings = () => { if (!me("analyst")) throw new Error("Only an active analyst can change the settings."); if (localStorage.getItem(TKEY) === null) return; localStorage.removeItem(TKEY); audit("Settings reset to default", DEFAULT_SET.name); };
 

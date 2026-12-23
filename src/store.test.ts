@@ -1,6 +1,7 @@
 import { addSurvey, simulateProcessing, restoreDemo, loadDemoData, presets, savePreset, areas, areaReports, saveArea, auditLog, editBox, generateAreaReport, reprocessSurvey, resetPassword, simulateFailure, finishDraft, openDraft, reviewSurvey, surveys, authenticate, changePassword, createFirstAdmin, createStaff, getSettings, initStore, needsFirstAdmin, register, resetSettings, saveSettings, setStatus, startFresh, usernameTaken, users } from "./store";
 import { SURVEYS, type Survey } from "./data/seed";
 import { AIMS_2024, DUMAS_2020, withLimits } from "./logic/levels";
+import { PROCESSING } from "./logic/settings";
 import { validateRegistration } from "./logic/register";
 
 const good = { name: "Ana Reyes", email: "ana@example.org", org: "Independent", location: "Glan", username: "ana.reyes", password: "longenough1", confirm: "longenough1" };
@@ -108,16 +109,19 @@ test("createFirstAdmin works only while no admin exists", async () => {
 });
 test("threshold settings are saved, read back, refused when invalid, and reset", () => {
   signIn("analyst1");
-  expect(getSettings()).toEqual(DUMAS_2020); // default until the SBPS-PAMO consultation
+  expect(getSettings()).toEqual({ ...AIMS_2024, ...PROCESSING }); // system default (D5)
   const mine = withLimits({ ...AIMS_2024, name: "SBPS 2027" }, [0.11, 0.22, 1]);
   saveSettings(mine);
-  expect(getSettings()).toEqual(mine);
+  expect(getSettings()).toEqual({ ...mine, ...PROCESSING });
   expect(() => saveSettings({ ...mine, minSites: 3 })).toThrow(/invalid/);
+  expect(() => saveSettings({ ...mine, draftIntervalS: 12 })).toThrow(/invalid/);
   expect(getSettings().minSites).toBe(5);
-  saveSettings(AIMS_2024);
-  expect(getSettings()).toEqual(AIMS_2024);
+  saveSettings({ ...DUMAS_2020, sampleFps: 5 });
+  expect(getSettings()).toEqual({ ...DUMAS_2020, ...PROCESSING, sampleFps: 5 });
+  saveSettings(AIMS_2024); // processing values left out keep their saved values
+  expect(getSettings()).toEqual({ ...AIMS_2024, ...PROCESSING, sampleFps: 5 });
   resetSettings();
-  expect(getSettings()).toEqual(DUMAS_2020);
+  expect(getSettings()).toEqual({ ...AIMS_2024, ...PROCESSING });
 });
 
 describe("audit log", () => {
@@ -151,8 +155,8 @@ describe("audit log", () => {
     saveSettings(withLimits({ ...AIMS_2024, name: "SBPS 2027" }, [0.11, 0.22, 1]));
     resetSettings();
     expect(auditLog().map((e) => [e.user, e.action, e.target])).toEqual([
-      ["analyst1", "Settings reset to default", "Dumas et al. (2020)"], ["analyst1", "Settings saved", "SBPS 2027"]]);
-    expect(auditLog()[1].details).toBe("set AIMS (2024); limits 0.11 / 0.22 / 1 COTS per tow; 5 sites; period all");
+      ["analyst1", "Settings reset to default", "AIMS (2024a): system default threshold set"], ["analyst1", "Settings saved", "SBPS 2027"]]);
+    expect(auditLog()[1].details).toBe("set AIMS (2024a); limits 0.11 / 0.22 / 1 COTS per tow; 5 sites; period all; Draft interval 8 s; sampling 3 fps; boundary flag 10 m");
   });
   test("registration, reject and reactivate are logged with the right labels", async () => {
     await register(good);
@@ -380,8 +384,8 @@ test("a report is a snapshot taken at approval: later settings changes do not al
   const before = surveys().find((s) => s.id === "sv08")!.report!.rows!;
   saveSettings(withLimits({ ...AIMS_2024, name: "Stricter set" }, [0.05, 0.1, 0.5]));
   expect(surveys().find((s) => s.id === "sv08")!.report!.rows).toEqual(before);
-  expect(before.find(([k]) => k === "Threshold set")![1]).toBe(DUMAS_2020.name);
-  expect(before.find(([k]) => k === "Level unit")![1]).toBe("COTS per ha");
+  expect(before.find(([k]) => k === "Threshold set")![1]).toBe("AIMS (2024a): system default threshold set");
+  expect(before.find(([k]) => k === "Level unit")![1]).toBe("COTS per tow");
 });
 
 describe("failed processing and Reprocess (UC-06)", () => {

@@ -1,6 +1,6 @@
 # COTS Watch (prototype)
 
-Website for **COTS on CAM**, a BSIT capstone project at MSU General Santos (team Holy 3nity). It counts crown-of-thorns starfish (COTS) in reef survey video, turns counts into density per 100 m² and infestation levels (Dumas et al. 2020, per hectare, by default; AIMS 2024, per tow, selectable in Settings), and helps a protected area office decide where to remove starfish.
+Website for **COTS on CAM**, a BSIT capstone project at MSU General Santos (team Holy 3nity). It counts crown-of-thorns starfish (COTS) in reef survey video, turns counts into density per 100 m² and infestation levels (AIMS 2024a, per tow, by default; Dumas et al. 2020, per hectare, selectable in Settings), and helps a protected area office decide where to remove starfish.
 
 **Live demo:** https://cyph35.github.io/COTS-WEBSITE/
 
@@ -53,7 +53,7 @@ Before you start: on the sign-in page, click **Restore demo data**.
 1. **Overview as PAMO** (`pamo1`)
    - The map shows the Sarangani Bay Protected Seascape, the bordering municipalities and the survey sites coloured by level.
    - Open the layers button (top right of the map): switch to **Satellite**, turn layers on and off.
-   - Point out the level counts, *Needs attention*, and the site ranking. Levels use Dumas et al. (2020) per hectare: Non-outbreak below 15, Potential outbreak 15 to 100, Confirmed outbreak above 100 COTS per ha. The demo sites cover every level: Site A Confirmed outbreak (122 per ha), Site C Potential to Confirmed outbreak (95), Site B Potential outbreak (50), Site D Non-outbreak to Potential outbreak (12), Site F Non-outbreak (3.1), Site E No COTS Observed to Non-outbreak (0). *Needs attention* lists Sites A, C, B and D, whose range reaches Potential or Confirmed outbreak.
+   - Point out the level counts, *Needs attention*, and the site ranking. Levels use the threshold set "AIMS (2024a): system default threshold set", per tow: No Outbreak up to 0.1, Potential Outbreak up to 0.22, Established Outbreak up to 1, Severe Outbreak above 1 COTS per tow. Each site shows a range from the 95% interval of its pooled count: Site A Severe Outbreak (24.5 per tow), Site B Established to Severe Outbreak (0.80), Site F No Outbreak to Severe Outbreak (0.62, a small area gives a wide range), Site C No Outbreak to Established Outbreak (0.16), Site E No COTS Observed to Potential Outbreak (0), Site D No Outbreak (0.017). *Needs attention* lists Sites A, B, F and C, whose range reaches Established or Severe Outbreak; Site D's pending survey sv08 would widen its range to No Outbreak to Established Outbreak once approved.
 2. **Upload and process** (still `pamo1`)
    - **Upload survey** → **Fill demo form** → **Upload and analyze**.
    - On the survey page, **Simulate failure** first: the survey is **Failed** and shows the error. **Reprocess** puts it back to Processing (PAMO and analysts only; a volunteer sees the error but not the button).
@@ -64,7 +64,7 @@ Before you start: on the sign-in page, click **Restore demo data**.
    - Open **sv10** (tier B) → **Approve survey**: it gets its report but stays Approved, unverified. A rejected survey (remarks required) gets no report.
    - Open **sv06** (tier C): no density or level, only **COTS per minute of footage**.
    - Rule to mention: an analyst never approves a survey they uploaded or edited in Draft; the page then asks for another analyst.
-   - **Reports** → **Generate demo area report**. **Site levels** and **Settings** show the active threshold set (Dumas et al. 2020 by team decision, pending the SBPS-PAMO consultation). In **Settings**, choose **AIMS (2024)** to show the per-tow levels (No Outbreak to Severe Outbreak); reports keep the set they were made with.
+   - **Reports** → **Generate demo area report**. **Site levels** and **Settings** show the active threshold set (AIMS 2024a, the system default of the manuscript). In **Settings**, choose **Dumas et al. (2020)** to show the per-hectare levels instead (Site A Confirmed outbreak, Site E No COTS Observed to Non-outbreak, the other sites Non-outbreak); reports keep the set they were made with. **Settings** also holds the Draft interval (5 to 10 s, default 8), the processing sampling rate (1 to 6 frames per second, default 3) and the boundary flag distance (default 10 m).
 4. **Administration** (`admin1`)
    - **Accounts**: approve `maria.santos`; **Add staff account** shows a one-time temporary password.
    - **Sites and areas**: edit an area; the map shows the seascape boundary while you draw.

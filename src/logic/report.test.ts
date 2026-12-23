@@ -62,5 +62,5 @@ test("tier C report: COTS per minute of footage only, no density, level or rank"
 test("D2: an Approved (not yet Official) tier A survey already counts toward the site range", () => {
   const sv08 = { ...SURVEYS.find((s) => s.id === "sv08")!, status: "Approved" as const };
   const all = SURVEYS.map((s) => (s.id === "sv08" ? sv08 : s));
-  expect(get(surveyReport(sv08, all, AIMS_2024, today), "Site COTS and surveyed area, pooled")).toBe("39 COTS in 50900 m²");
+  expect(get(surveyReport(sv08, all, AIMS_2024, today), "Site COTS and surveyed area, pooled")).toBe("10 COTS in 146000 m²");
 });

@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../auth";
 import { initStore, reviewSurvey } from "../store";
-import { AIMS_2024 } from "../logic/levels";
+import { DUMAS_2020 } from "../logic/levels";
 import ReportPage from "./ReportPage";
 
 beforeEach(async () => { localStorage.clear(); await initStore(); localStorage.setItem("cw_user", "analyst1"); });
@@ -30,35 +30,36 @@ test("report page shows the fields and offers print and CSV", () => {
 
 test("tier A report: density to 3 decimals, per hectare, level row and dates in words", () => {
   mount("sv07");
-  expect(screen.getByText("0.120 per 100 m² (12.05 per hectare)")).toBeTruthy();
+  expect(screen.getByText("0.001 per 100 m² (0.08 per hectare)")).toBeTruthy();
   expect(screen.getByRole("rowheader", { name: "Site level" })).toBeTruthy();
   expect(screen.getAllByText("27 November 2026").length).toBeGreaterThan(0);
   expect(screen.getByText(/28 November 2026, 12:00 AM \(PHT\), by analyst1/)).toBeTruthy();
 });
 
-test("Dumas (default): a new tier A report stores the range, set, unit and limits, per ha only", () => {
+test("Dumas, when selected: a new tier A report stores the range, set, unit and limits, per ha only", () => {
+  localStorage.setItem("cw_settings", JSON.stringify(DUMAS_2020));
   reviewSurvey("sv08", "Approved", "");
   const saved = JSON.parse(localStorage.getItem("cw_surveys")!).find((s: { id: string }) => s.id === "sv08").report.rows as [string, string][];
-  expect(saved).toContainEqual(["Site level", "Non-outbreak"]); // a4: 39 COTS in 50,900 m², 5.45 to 10.5 per ha
+  expect(saved).toContainEqual(["Site level", "Non-outbreak"]); // a4: 10 COTS in 146,000 m², 0.33 to 1.26 per ha
   expect(saved).toContainEqual(["Threshold set", "Dumas et al. (2020)"]);
   expect(saved).toContainEqual(["Level unit", "COTS per ha"]);
   expect(saved).toContainEqual(["Level limits", "Non-outbreak: above 0 to below 15; Potential outbreak: from 15 to 100; Confirmed outbreak: above 100"]);
   expect(saved.map(([k]) => k)).not.toContain("Site COTS per tow (T)");
   mount("sv08");
   expect(screen.getByRole("rowheader", { name: "Site level" }).nextElementSibling!.textContent).toBe("Non-outbreak");
-  expect(screen.getByRole("rowheader", { name: "Site apparent density per hectare" }).nextElementSibling!.textContent).toMatch(/^7\.66 \(95% interval of the count 5\.45 to 10\.5\)$/);
+  expect(screen.getByRole("rowheader", { name: "Site apparent density per hectare" }).nextElementSibling!.textContent).toMatch(/^0\.68 \(95% interval of the count 0\.33 to 1\.26\)$/);
   expect(screen.getByRole("rowheader", { name: "Level limits" })).toBeTruthy();
   expect(screen.queryByRole("rowheader", { name: /per tow/ })).toBeNull();
   expect(screen.getByText(/as COTS per hectare \(count × 10,000 m² ÷ area\)/)).toBeTruthy();
 });
 
-test("AIMS: a new tier A report stores the site range and shows it in Table 1 with the density interval", () => {
-  localStorage.setItem("cw_settings", JSON.stringify(AIMS_2024));
+test("AIMS (2024a) (default): a new tier A report stores the site range and the set's name, and shows them in Table 1", () => {
   reviewSurvey("sv08", "Approved", ""); // D1: approval generates the report
   const saved = JSON.parse(localStorage.getItem("cw_surveys")!).find((s: { id: string }) => s.id === "sv08").report.rows as [string, string][];
-  expect(saved).toContainEqual(["Site level", "Severe Outbreak"]); // a4: 39 COTS in 50,900 m², 1.09 to 2.09 per tow
+  expect(saved).toContainEqual(["Site level", "No Outbreak to Established Outbreak"]); // a4: 10 COTS in 146,000 m², 0.066 to 0.25 per tow
+  expect(saved).toContainEqual(["Threshold set", "AIMS (2024a): system default threshold set"]);
   mount("sv08");
-  expect(screen.getByRole("rowheader", { name: "Site level" }).nextElementSibling!.textContent).toBe("Severe Outbreak");
+  expect(screen.getByRole("rowheader", { name: "Site level" }).nextElementSibling!.textContent).toBe("No Outbreak to Established Outbreak");
   expect(screen.getByRole("rowheader", { name: "Site apparent density per hectare" })).toBeTruthy();
   expect(screen.getByRole("rowheader", { name: "Site COTS per tow (T)" }).nextElementSibling!.textContent).toMatch(/95% range/);
 });

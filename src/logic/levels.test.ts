@@ -86,8 +86,11 @@ test("saved settings load from their published set; old AIMS-shaped settings loa
   expect(old).toEqual(withLimits({ ...AIMS_2024, name: "SBPS 2026", minSites: 6 }, [0.11, 0.22, 1]));
   expect(levelRange(1, 100, old).high).toBe("severe");
   expect(loadSet({ name: "AIMS (2024): system default threshold set", limits: [0.1, 0.22, 1], minSites: 5, period: null })).toEqual(AIMS_2024);
-  expect(loadSet(null)).toEqual(DUMAS_2020);
-  expect(loadSet({ id: "nope" })).toEqual(DUMAS_2020);
+  // Saved under the earlier name "AIMS (2024)": the published values, so today's name.
+  expect(loadSet(JSON.parse(JSON.stringify({ ...AIMS_2024, name: "AIMS (2024)", short: "AIMS (2024)" })))).toEqual(AIMS_2024);
+  expect(loadSet(null)).toEqual(AIMS_2024);
+  expect(loadSet({ id: "nope" })).toEqual(AIMS_2024);
+  expect(loadSet(JSON.parse(JSON.stringify(DUMAS_2020)))).toEqual(DUMAS_2020); // still selectable
   const mine = withLimits({ ...DUMAS_2020, name: "SBPS 2027" }, [20, 100]);
   expect(loadSet(JSON.parse(JSON.stringify(mine)))).toEqual(mine);
   // Stored words never override the published set's labels and unit.
@@ -95,9 +98,15 @@ test("saved settings load from their published set; old AIMS-shaped settings loa
   expect(loadSet({ ...mine, levels: mine.levels.slice(1) })).toEqual(DUMAS_2020); // damaged: the published set
 });
 
+test("AIMS (2024a) is the system default, named as in the manuscript (1.4, 3.5.3), per tow", () => {
+  expect(DEFAULT_SET).toBe(AIMS_2024);
+  expect(AIMS_2024).toMatchObject({ name: "AIMS (2024a): system default threshold set", short: "AIMS (2024a)", unit: "tow" });
+  // Old names of the published set cannot be given to changed values.
+  for (const name of ["AIMS (2024a)", "AIMS (2024)", "AIMS (2024): system default threshold set"])
+    expect(validateSet(withLimits({ ...AIMS_2024, name }, [0.11, 0.22, 1])).name).toMatch(/new name/);
+});
 // Dumas et al. (2020): non outbreak below 15 COTS per ha, potential 15 to 100, confirmed above 100 (manuscript 2.2.3).
-test("Dumas is the default set, per hectare, with its own words", () => {
-  expect(DEFAULT_SET).toBe(DUMAS_2020);
+test("Dumas is selectable, per hectare, with its own words", () => {
   expect(DUMAS_2020).toMatchObject({ name: "Dumas et al. (2020)", unit: "ha" });
   expect(DUMAS_2020.levels.map((l) => l.label)).toEqual(["No COTS Observed", "Non-outbreak", "Potential outbreak", "Confirmed outbreak"]);
   expect(limitsOf(DUMAS_2020)).toEqual([15, 100]);
