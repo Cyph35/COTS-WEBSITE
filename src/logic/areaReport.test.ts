@@ -9,14 +9,14 @@ test("collects Approved and Official surveys of the area in the period, with lev
   const r = buildAreaReport("a2", "2026-11-01", "2026-12-31", SURVEYS, AIMS_2024, "analyst1", now)!;
   expect(r.evidence.slice(1).map((row) => row[0])).toEqual(["sv03", "sv04"]);
   expect(get(r.header, "Period")).toBe("2026-11-01 to 2026-12-31");
-  expect(get(r.result, "Site level")).toBe("Potential Outbreak to Severe Outbreak"); // 6 COTS in 24,000 m²
-  expect(get(r.result, "COTS and surveyed area, tier A pooled")).toBe("6 COTS in 24000 m²");
-  expect(get(r.result, "COTS per tow (T), pooled")).toMatch(/^0\.50 \(95% range 0\.18 to 1\.09\)$/);
-  expect(r.site.range).toMatchObject({ low: "potential", high: "severe" });
+  expect(get(r.result, "Site level")).toBe("Severe Outbreak"); // 120 COTS in 24,000 m², 8.29 to 12.0 per tow
+  expect(get(r.result, "COTS and surveyed area, tier A pooled")).toBe("120 COTS in 24000 m²");
+  expect(get(r.result, "COTS per tow (T), pooled")).toMatch(/^10\.0 \(95% range 8\.29 to 12\.0\)$/);
+  expect(r.site.range).toMatchObject({ low: "severe", high: "severe" });
   expect(get(r.result, "Removal priority rank (%)")).toMatch(/^\d+$/);
   expect(get(r.rollups, "Surveys")).toBe("2");
   expect(get(r.rollups, "Tier A / B / C")).toBe("1 / 1 / 0");
-  expect(get(r.rollups, "COTS counted, all reports")).toBe("25");
+  expect(get(r.rollups, "COTS counted, all reports")).toBe("139");
   expect(get(r.rollups, "Unverified reports (tier B or C)")).toBe("1");
 });
 
@@ -25,9 +25,9 @@ test("Dumas: the report stores the set, unit, limits and range words, per ha onl
   expect(get(r.header, "Threshold set")).toBe("Dumas et al. (2020)");
   expect(get(r.header, "Level unit")).toBe("COTS per ha");
   expect(get(r.header, "Level limits")).toMatch(/^Non-outbreak: above 0 to below 15;/);
-  expect(get(r.result, "Site level")).toBe("Non-outbreak"); // 6 COTS in 24,000 m², 0.92 to 5.44 per ha
+  expect(get(r.result, "Site level")).toBe("Potential outbreak"); // 120 COTS in 24,000 m², 41.5 to 59.8 per ha
   expect(get(r.result, "COTS per tow (T), pooled")).toBeUndefined();
-  expect(r.site.range).toMatchObject({ low: "no", high: "no", unit: "ha", label: "Non-outbreak" });
+  expect(r.site.range).toMatchObject({ low: "potential", high: "potential", unit: "ha", label: "Potential outbreak" });
   expect(get(buildAreaReport("a2", "2026-11-01", "2026-12-31", SURVEYS, AIMS_2024, "analyst1", now)!.header, "Level unit")).toBe("COTS per tow");
 });
 

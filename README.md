@@ -53,7 +53,7 @@ Before you start: on the sign-in page, click **Restore demo data**.
 1. **Overview as PAMO** (`pamo1`)
    - The map shows the Sarangani Bay Protected Seascape, the bordering municipalities and the survey sites coloured by level.
    - Open the layers button (top right of the map): switch to **Satellite**, turn layers on and off.
-   - Point out the level counts, *Needs attention*, and the site ranking. Levels use Dumas et al. (2020) per hectare: Non-outbreak below 15, Potential outbreak 15 to 100, Confirmed outbreak above 100 COTS per ha. Every demo site is Non-outbreak (a5: No COTS Observed to Non-outbreak), so *Needs attention* is empty.
+   - Point out the level counts, *Needs attention*, and the site ranking. Levels use Dumas et al. (2020) per hectare: Non-outbreak below 15, Potential outbreak 15 to 100, Confirmed outbreak above 100 COTS per ha. The demo sites cover every level: Site A Confirmed outbreak (122 per ha), Site C Potential to Confirmed outbreak (95), Site B Potential outbreak (50), Site D Non-outbreak to Potential outbreak (12), Site F Non-outbreak (3.1), Site E No COTS Observed to Non-outbreak (0). *Needs attention* lists Sites A, C, B and D, whose range reaches Potential or Confirmed outbreak.
 2. **Upload and process** (still `pamo1`)
    - **Upload survey** → **Fill demo form** → **Upload and analyze**.
    - On the survey page, **Simulate failure** first: the survey is **Failed** and shows the error. **Reprocess** puts it back to Processing (PAMO and analysts only; a volunteer sees the error but not the button).

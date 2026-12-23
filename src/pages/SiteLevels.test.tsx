@@ -13,9 +13,9 @@ const fact = (term: string) => screen.getByText(term).nextElementSibling!.textCo
 test("Dumas (default): level range in words and density per ha with its interval; no per tow column", () => {
   mount();
   const a = row("Site A (demo)");
-  expect(a.getByText("Non-outbreak")).toBeTruthy();
-  expect(a.getByText("6.6 (4.00 to 10.4)")).toBeTruthy();
-  expect(a.queryByText("1.33 (0.80 to 2.07)")).toBeNull();
+  expect(a.getByText("Confirmed outbreak")).toBeTruthy();
+  expect(a.getByText("122.4 (110 to 136)")).toBeTruthy();
+  expect(a.queryByText("24.5 (22.0 to 27.2)")).toBeNull();
   expect(screen.queryByRole("columnheader", { name: "COTS per tow (95%)" })).toBeNull();
   expect(row("Site E (demo)").getByText("No COTS Observed to Non-outbreak")).toBeTruthy();
   expect(row("Site E (demo)").getAllByRole("cell")).toHaveLength(8);
@@ -26,10 +26,10 @@ test("AIMS: every site shows its level range in words, density with its interval
   mount();
   expect(screen.getAllByRole("link").map((l) => l.textContent)[0]).toBe("Site A (demo)");
   const a = row("Site A (demo)");
-  expect(a.getByText("Established Outbreak to Severe Outbreak")).toBeTruthy();
-  expect(a.getByText("6.6 (4.00 to 10.4)")).toBeTruthy(); // COTS per ha, 95% interval of the count
-  expect(a.getByText("1.33 (0.80 to 2.07)")).toBeTruthy(); // COTS per tow and its 95% range
-  expect(a.getByText("0.066")).toBeTruthy(); // 19 COTS in 28,600 m²
+  expect(a.getByText("Severe Outbreak")).toBeTruthy();
+  expect(a.getByText("122.4 (110 to 136)")).toBeTruthy(); // COTS per ha, 95% interval of the count
+  expect(a.getByText("24.5 (22.0 to 27.2)")).toBeTruthy(); // COTS per tow and its 95% range
+  expect(a.getByText("1.224")).toBeTruthy(); // 350 COTS in 28,600 m²
   expect(a.getByText("28,600 m²")).toBeTruthy();
   expect(a.getByText("1 of 6 sites (percentile 92)")).toBeTruthy();
   expect(row("Site F (demo)").getByText("No Outbreak to Severe Outbreak")).toBeTruthy(); // 6,500 m²: no minimum area, a wide range
@@ -51,7 +51,7 @@ test("too few sites: no rank is shown, levels still are", () => {
   localStorage.setItem("cw_surveys", JSON.stringify(SURVEYS.filter((s) => s.areaId === "a1" || s.areaId === "a2")));
   mount();
   const a = row("Site A (demo)");
-  expect(a.getByText("Non-outbreak")).toBeTruthy();
+  expect(a.getByText("Confirmed outbreak")).toBeTruthy();
   expect(a.getByText("Rank Not Available (Insufficient Sites for Relative Ranking)")).toBeTruthy();
   expect(screen.queryByText(/of 2 sites/)).toBeNull();
   expect(fact("Sites ranked")).toBe("0 of 6 (2 have approved surveys, 5 needed)");

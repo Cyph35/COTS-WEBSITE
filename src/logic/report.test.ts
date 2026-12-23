@@ -8,14 +8,14 @@ const get = (r: [string, string][], k: string) => r.find(([x]) => x === k)?.[1];
 test("tier A report: count, area, density, per-tow T, site level, rank and threshold set", () => {
   const sv01 = SURVEYS.find((s) => s.id === "sv01")!;
   const r = surveyReport(sv01, SURVEYS, AIMS_2024, today);
-  expect(get(r, "COTS counted")).toBe("14");
+  expect(get(r, "COTS counted")).toBe("220");
   expect(get(r, "Surveyed area (m²)")).toBe("16600");
-  expect(get(r, "Density (COTS per 100 m²)")).toBe("0.08");
-  expect(get(r, "This survey: COTS per tow (T)")).toBe("1.69"); // 14 × 2,000 ÷ 16,600
-  expect(get(r, "Site level")).toBe("Established Outbreak to Severe Outbreak"); // a1 pooled: 19 COTS in 28,600 m²
-  expect(get(r, "Site COTS and surveyed area, pooled")).toBe("19 COTS in 28600 m²");
-  expect(get(r, "Site COTS per tow (T)")).toMatch(/^1\.33 \(95% range 0\.80 to 2\.07\)$/);
-  expect(get(r, "Site apparent density (COTS per ha)")).toMatch(/^6\.64 \(95% interval of the count 4\.00 to 10\.4\)$/);
+  expect(get(r, "Density (COTS per 100 m²)")).toBe("1.33");
+  expect(get(r, "This survey: COTS per tow (T)")).toBe("26.51"); // 220 × 2,000 ÷ 16,600
+  expect(get(r, "Site level")).toBe("Severe Outbreak"); // a1 pooled: 350 COTS in 28,600 m², 22.0 to 27.2 per tow
+  expect(get(r, "Site COTS and surveyed area, pooled")).toBe("350 COTS in 28600 m²");
+  expect(get(r, "Site COTS per tow (T)")).toMatch(/^24\.5 \(95% range 22\.0 to 27\.2\)$/);
+  expect(get(r, "Site apparent density (COTS per ha)")).toMatch(/^122 \(95% interval of the count 110 to 136\)$/);
   expect(get(r, "Removal priority rank (%)")).toMatch(/^\d+$/);
   expect(get(r, "Threshold set")).toBe(AIMS_2024.name);
   expect(get(r, "Verification")).toBe("Official");
@@ -23,8 +23,8 @@ test("tier A report: count, area, density, per-tow T, site level, rank and thres
 
 test("Dumas: per ha site density and range, set, unit and limits; no per-tow rows", () => {
   const r = surveyReport(SURVEYS.find((s) => s.id === "sv01")!, SURVEYS, DUMAS_2020, today);
-  expect(get(r, "Site level")).toBe("Non-outbreak");
-  expect(get(r, "Site apparent density (COTS per ha)")).toMatch(/^6\.64 \(95% interval of the count 4\.00 to 10\.4\)$/);
+  expect(get(r, "Site level")).toBe("Confirmed outbreak"); // 110 to 136 per ha, all above 100
+  expect(get(r, "Site apparent density (COTS per ha)")).toMatch(/^122 \(95% interval of the count 110 to 136\)$/);
   expect(get(r, "Threshold set")).toBe("Dumas et al. (2020)");
   expect(get(r, "Level unit")).toBe("COTS per ha");
   expect(get(r, "Level limits")).toBe("Non-outbreak: above 0 to below 15; Potential outbreak: from 15 to 100; Confirmed outbreak: above 100");
@@ -62,5 +62,5 @@ test("tier C report: COTS per minute of footage only, no density, level or rank"
 test("D2: an Approved (not yet Official) tier A survey already counts toward the site range", () => {
   const sv08 = { ...SURVEYS.find((s) => s.id === "sv08")!, status: "Approved" as const };
   const all = SURVEYS.map((s) => (s.id === "sv08" ? sv08 : s));
-  expect(get(surveyReport(sv08, all, AIMS_2024, today), "Site COTS and surveyed area, pooled")).toBe("10 COTS in 50900 m²");
+  expect(get(surveyReport(sv08, all, AIMS_2024, today), "Site COTS and surveyed area, pooled")).toBe("39 COTS in 50900 m²");
 });

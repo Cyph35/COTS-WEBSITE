@@ -10,15 +10,21 @@ const mount = () => render(<MemoryRouter><Overview /></MemoryRouter>);
 const card = (name: string) => within(screen.getByRole("heading", { name }).closest("section")!);
 const aims = () => localStorage.setItem("cw_settings", JSON.stringify(AIMS_2024));
 
-test("Dumas (default): levels, legend and Needs attention come from the set; demo ranges stay below 15 per ha", () => {
+test("Dumas (default): levels, legend and Needs attention come from the set; demo ranges are spread over every level", () => {
   mount();
   expect(screen.getByText(/threshold set Dumas et al\. \(2020\), in COTS per ha/)).toBeTruthy();
   expect(screen.queryByText(/AIMS-referenced/)).toBeNull();
   const items = card("Areas by estimated level range").getAllByRole("listitem").map((li) => li.textContent?.trim());
-  expect(items).toEqual(["Non-outbreak5", "No COTS Observed to Non-outbreak1"]);
+  expect(items).toEqual([
+    "Confirmed outbreak1", "Potential outbreak to Confirmed outbreak1", "Potential outbreak1", // a1, a3, a2
+    "Non-outbreak to Potential outbreak1", "Non-outbreak1", "No COTS Observed to Non-outbreak1", // a4, a6, a5
+  ]);
   for (const l of ["Confirmed outbreak", "Potential outbreak", "Non-outbreak", "No COTS Observed", "No level yet"]) expect(card("Survey areas").getByText(l)).toBeTruthy();
   expect(card("Survey areas").queryByText("Severe Outbreak")).toBeNull();
-  expect(card("Needs attention").getByText("No area has a range reaching Potential outbreak or Confirmed outbreak.")).toBeTruthy();
+  const c = card("Needs attention"); // upper end Potential or Confirmed: a1, a3, a2, a4, highest density first
+  expect(c.getAllByRole("listitem").map((li) => li.querySelector("span")?.textContent)).toEqual(["Site A (demo)", "Site C (demo)", "Site B (demo)", "Site D (demo)"]);
+  expect(c.getByText("122 per ha")).toBeTruthy();
+  expect(c.getByText("Non-outbreak to Potential outbreak")).toBeTruthy(); // a4: 12.0 per ha, 8.13 to 17.2
 });
 
 test("Dumas: a range whose upper end reaches Potential outbreak needs attention, shown per ha", () => {
@@ -34,8 +40,7 @@ test("AIMS: areas are grouped by their estimated range, worst upper end first, w
   aims(); mount();
   const items = card("Areas by estimated level range").getAllByRole("listitem").map((li) => li.textContent?.trim());
   expect(items).toEqual([
-    "Established Outbreak to Severe Outbreak1", "Potential Outbreak to Severe Outbreak1", "No Outbreak to Severe Outbreak1",
-    "No Outbreak to Established Outbreak2", "No COTS Observed to Established Outbreak1",
+    "Severe Outbreak4", "No Outbreak to Severe Outbreak1", "No COTS Observed to Established Outbreak1",
   ]);
   expect(screen.queryByText(/Density Only/)).toBeNull();
 });
@@ -44,8 +49,8 @@ test("AIMS: Needs attention uses the upper end of the range and shows the full r
   aims(); mount();
   const c = card("Needs attention");
   expect(c.getAllByRole("listitem")).toHaveLength(6); // every demo range reaches Established or Severe
-  expect(c.getAllByText("Established Outbreak to Severe Outbreak")).toHaveLength(1);
-  expect(c.getByText("1.33 per tow")).toBeTruthy();
+  expect(c.getAllByText("Severe Outbreak")).toHaveLength(4); // a1 to a4: lower end above 1 per tow
+  expect(c.getByText("24.5 per tow")).toBeTruthy();
 });
 
 test("AIMS: a site whose range stays below Established is not in Needs attention", () => {
