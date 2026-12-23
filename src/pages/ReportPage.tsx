@@ -83,7 +83,9 @@ export default function ReportPage() {
             // Reports saved before the revised method used the mean per complete tow segment.
             ...(r["This survey: COTS per tow segment (T)"] ? [["COTS per tow segment (T)", r["This survey: COTS per tow segment (T)"]] as [string, string]]
               : has("This survey: COTS per tow (T)") ? [["COTS per tow, this survey (T)", r["This survey: COTS per tow (T)"] ?? ""] as [string, string]] : []),
-            ...(r["Site COTS per tow (T)"] ? [["Site COTS and surveyed area", r["Site COTS and surveyed area, pooled"] ?? ""], ["Site COTS per tow (T)", r["Site COTS per tow (T)"] ?? ""]] as [string, string][] : []),
+            // The pooled count and area are the evidence for the site level in every threshold set, not only per-tow ones.
+            ...(r["Site COTS and surveyed area, pooled"] ? [["Site COTS and surveyed area", r["Site COTS and surveyed area, pooled"]] as [string, string]] : []),
+            ...(r["Site COTS per tow (T)"] ? [["Site COTS per tow (T)", r["Site COTS per tow (T)"]] as [string, string]] : []),
             ...(has("Removal priority rank (%)") ? [["Removal priority rank", r["Removal priority rank (%)"] ? `${r["Removal priority rank (%)"]}%` : ""] as [string, string]] : []),
             ["Threshold set", (r["Threshold set"] ?? "").replace(": system default threshold set", ", system default")],
             ...(["Level unit", "Level limits"] as const).filter((k) => r[k]).map((k) => [k, r[k]!] as [string, string]),
