@@ -2,7 +2,7 @@ import { AREAS, PRESETS, SEED_USERS, SURVEYS, type AccountStatus, type Area, typ
 import { centroid, validateArea, type AreaForm } from "./logic/areas";
 import { localToday, validatePreset, type PresetForm } from "./logic/presets";
 import { validateRegistration, type RegisterForm } from "./logic/register";
-import { expectedTier } from "./logic/tier";
+import { expectedTier, uploadFlags } from "./logic/tier";
 import { DEFAULT_SET, limitsOf, loadSet, SETS, UNITS, validateSet, type ThresholdSet } from "./logic/levels";
 import { demoFrames, recount, validBox, type Box } from "./logic/draft";
 import { surveyReport } from "./logic/report";
@@ -40,7 +40,8 @@ export function addSurvey(s: Omit<Survey, "id">): Survey {
   const user = me("pamo", "analyst", "volunteer");
   if (!user) throw new Error("Only an active PAMO, analyst or volunteer account can upload a survey.");
   if (s.status !== "Created" && s.status !== "Uploaded") throw new Error("A new survey starts as Created or Uploaded.");
-  if (areas().find((a) => a.id === s.areaId)?.status !== "open") throw new Error("This survey area is not open. Choose an Open area.");
+  const area = areas().find((a) => a.id === s.areaId);
+  if (area?.status !== "open") throw new Error("This survey area is not open. Choose an Open area.");
   const volunteer = user.role === "volunteer", untrained = volunteer && !user.trained;
   // A volunteer's source comes from the account, as in the form, so a stale form cannot label an untrained report as trained.
   if (volunteer) s = { ...s, source: untrained ? "public" : "volunteer", ...(s.details ? { details: { ...s.details, sourceKind: untrained ? "public" : "trained_volunteer" } } : {}) };
@@ -49,12 +50,15 @@ export function addSurvey(s: Omit<Survey, "id">): Survey {
   if (s.details?.presetId && !preset) throw new Error("This height preset is not available. Choose an active preset.");
   // The system assigns the tier (manuscript 3.4.3); the caller's value is only kept for rows without upload details.
   const d = s.details, hasGpx = d?.positionSource === "gpx" && !!d.gpx;
-  const tier = untrained ? "C" : d ? expectedTier({ hasGpx, hasPreset: hasGpx && !!preset, pathLengthM: d.pathLengthM, source: d.sourceKind, filmedMethod: d.filmedMethod }).tier : s.tier;
+  const t = d && expectedTier({ hasGpx, hasPreset: hasGpx && !!preset, pathLengthM: d.pathLengthM, source: d.sourceKind, untrained, filmedMethod: d.filmedMethod });
+  const tier = untrained ? "C" : t ? t.tier : s.tier;
+  // FR-24 and Table 31: a failed check flags the report for the analyst; the caller's flags are never kept.
+  const details = d && { ...d, ...(preset ? { preset } : {}), flags: [...(t && t.flag ? [t.flag] : []), ...uploadFlags(d, area)] };
   const list = surveys();
   const n = list.reduce((m, x) => Math.max(m, Number(x.id.slice(2)) || 0), 0) + 1;
   // A new survey has no review, report, Draft edits, frames or failure, whatever the caller sends.
   const { review: _r, report: _p, editedBy: _e, frames: _f, failure: _x, ...fresh } = s;
-  const row = { ...fresh, tier, ...(preset ? { details: { ...s.details!, preset } } : {}), uploadedBy: user.username, id: `sv${String(n).padStart(2, "0")}` };
+  const row = { ...fresh, tier, ...(details ? { details } : {}), uploadedBy: user.username, id: `sv${String(n).padStart(2, "0")}` };
   localStorage.setItem(SKEY, JSON.stringify([...list, row]));
   audit("Survey created", row.id, `${row.areaId}, ${row.status}`);
   return row;
@@ -223,11 +227,12 @@ export function simulateFailure(id: string, reason = "Detection stage stopped: t
   putSurvey({ ...s, status: "Failed", failure: { reason, at: new Date().toISOString() } });
   audit("Processing failed (demo)", id, reason);
 }
-// UC-06 extension (Reprocess Failed Job): PAMO or an analyst queues the job again; the survey goes back to Processing.
+// UC-06 extension (Reprocess Failed Job): PAMO, an analyst or the volunteer who uploaded it (Table 33: "Own surveys") queues the job again.
+export const canReprocess = (s: Survey, u?: Pick<User, "username" | "role">) => !!u && (u.role === "pamo" || u.role === "analyst" || (u.role === "volunteer" && s.uploadedBy === u.username));
 export function reprocessSurvey(id: string) {
-  if (!me("pamo", "analyst")) throw new Error("Only an active PAMO or analyst account can reprocess a survey.");
   const s = surveys().find((x) => x.id === id);
   if (!s) throw new Error("Survey not found.");
+  if (!canReprocess(s, me("pamo", "analyst", "volunteer"))) throw new Error("Only PAMO, an analyst or the volunteer who uploaded it can reprocess this survey.");
   if (s.status !== "Failed") throw new Error(`Only a Failed survey can be reprocessed (status: ${s.status}).`);
   const { failure: _x, ...rest } = s;
   putSurvey({ ...rest, status: "Processing" });

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { initStore } from "../store";
 import Surveys from "./Surveys";
@@ -26,4 +26,18 @@ test("full order is newest first, and unknown URL values fall back to All", () =
   mount("/surveys?status=Bogus&site=zz");
   expect(ids()).toEqual(["sv08", "sv10", "sv06", "sv04", "sv07", "sv01", "sv03", "sv05", "sv11", "sv09", "sv02"]);
   expect((screen.getByLabelText("Status") as HTMLSelectElement).value).toBe("");
+});
+
+test("date range and level filters (FR-13, UC-12); density and level columns for approved tier A", () => {
+  mount("/surveys?from=2026-12-01&to=2026-12-05");
+  expect(ids()).toEqual(["sv06", "sv04"]);
+  cleanup();
+  mount("/surveys?level=severe"); // Dumas Confirmed outbreak: a1 surveys, and sv05 whose range reaches it
+  expect(ids().sort()).toEqual(["sv01", "sv02", "sv05"]);
+  const row = within(screen.getByRole("link", { name: "sv01" }).closest("tr")!);
+  expect(row.getByText("1.33")).toBeTruthy(); // 220 COTS in 16,600 m²
+  expect(row.getByText("Confirmed outbreak")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Level"), { target: { value: "" } });
+  const pending = within(screen.getByRole("link", { name: "sv08" }).closest("tr")!);
+  expect(pending.getAllByText("–").length).toBe(1); // density shown, no level until approved
 });

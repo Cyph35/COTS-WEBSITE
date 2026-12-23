@@ -1,4 +1,4 @@
-import { validatePreset, type PresetForm } from "./presets";
+import { recalibrateWarning, validatePreset, type PresetForm } from "./presets";
 
 const today = "2026-12-19";
 const good: PresetForm = { name: "Tow height 1.5 m", heightM: 1.5, swathM: 2, swathRangeM: 0.1, laybackM: 6, calibratedOn: "2026-12-01", active: true };
@@ -25,4 +25,10 @@ test("names are unique, ignoring case and the preset being edited", () => {
   const others = [{ id: "p1", name: "TOW height 1.5 m" }];
   expect(validatePreset(good, others, today).name).toMatch(/already/);
   expect(validatePreset(good, others, today, "p1")).toEqual({});
+});
+
+test("UC-17 4b: a swath range over 5% of the swath warns but does not refuse", () => {
+  expect(recalibrateWarning({ swathM: 2, swathRangeM: 0.1 })).toBeUndefined(); // exactly 5%
+  expect(recalibrateWarning({ swathM: 2.8, swathRangeM: 0.2 })).toMatch(/7.1%.*recalibrate/);
+  expect(validatePreset({ ...good, swathRangeM: 0.5 }, [], today)).toEqual({});
 });

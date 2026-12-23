@@ -64,14 +64,16 @@ test("a rejected survey offers no report", () => {
   expect(screen.queryByRole("link", { name: "View report (PDF)" })).toBeNull();
 });
 
-test("Simulate failure shows the reason; PAMO reprocesses; a volunteer sees the reason without the button", () => {
+test("Simulate failure shows the reason; the volunteer who uploaded it and PAMO can reprocess (Table 33, UC-06)", () => {
   localStorage.setItem("cw_user", "volunteer1");
   const id = addSurvey({ ...SURVEYS[0], status: "Uploaded", cots: 0, segments: undefined, areaM2: undefined }).id;
   mount("volunteer1", id);
   fireEvent.click(screen.getByRole("button", { name: /Simulate failure/ }));
   expect(screen.getByRole("heading", { name: "Processing failed" })).toBeTruthy();
   expect(screen.getByText(/could not be decoded/)).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Reprocess" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Reprocess" }));
+  expect(surveys().find((s) => s.id === id)!.status).toBe("Processing");
+  fireEvent.click(screen.getByRole("button", { name: /Simulate failure/ }));
   cleanup();
   mount("pamo1", id);
   fireEvent.click(screen.getByRole("button", { name: "Reprocess" }));
@@ -97,4 +99,20 @@ test("an unreviewed tier A survey shows the provisional range it is given, label
   cleanup();
   show("sv01");
   expect(screen.queryByText("Potential to Established")).toBeNull();
+});
+
+test("the survey page shows how it was filmed, the depth, the mean speed and the flags", () => {
+  localStorage.setItem("cw_user", "pamo1");
+  const gpx = { name: "t.gpx", points: 10, distanceM: 1800, start: "2026-12-01T01:00:00Z", end: "2026-12-01T01:30:00Z" };
+  const id = addSurvey({ ...SURVEYS[0], status: "Uploaded", details: { ...SURVEYS[0].details!, depthM: 30, gpx } }).id;
+  mount("pamo1", id);
+  expect(screen.getByText("Boat tow")).toBeTruthy();
+  expect(screen.getByText("30 m")).toBeTruthy();
+  expect(screen.getByText("1.00 m/s (1.9 knots, 3.6 km/h)")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Flagged for the analyst" })).toBeTruthy();
+  expect(screen.getByText("Depth of 30 m is outside the area's depth range (3 to 12 m)")).toBeTruthy();
+  cleanup();
+  mount("pamo1", "sv10");
+  expect(screen.queryByRole("heading", { name: "Flagged for the analyst" })).toBeNull();
+  expect(screen.getByText("1,050 m, from declared length")).toBeTruthy();
 });

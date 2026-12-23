@@ -188,7 +188,7 @@ describe("audit log", () => {
     expect(() => addSurvey({ ...SURVEYS[0], areaId: area.id, status: "Created" })).toThrow(/PAMO, analyst or volunteer/);
     localStorage.setItem("cw_users", JSON.stringify([...users(), { ...users()[0], id: "u2", username: "pamo9", role: "pamo" }]));
     as("pamo9");
-    const s = addSurvey({ ...SURVEYS[0], areaId: area.id, status: "Created" });
+    const s = addSurvey({ ...SURVEYS[0], areaId: area.id, status: "Created", details: undefined }); // startFresh has no presets
     expect(auditLog().map((e) => [e.user, e.action, e.target])).toEqual([["pamo9", "Survey created", s.id], ["head", "Area created", "North reef"], ["head", "First administrator created", "head"]]);
   });
 });
@@ -402,11 +402,18 @@ describe("failed processing and Reprocess (UC-06)", () => {
     simulateProcessing(s.id);
     expect(one(s.id).status).toBe("Pending Review");
   });
-  test("only PAMO or an analyst can reprocess; only a queued survey can fail", () => {
+  test("PAMO, an analyst or the volunteer who uploaded it can reprocess (Table 33); only a queued survey can fail", () => {
     const s = uploaded();
     simulateFailure(s.id);
-    for (const u of ["volunteer1", "admin1", "nobody"]) { signIn(u); expect(() => reprocessSurvey(s.id)).toThrow(/PAMO or analyst/); }
+    for (const u of ["admin1", "nobody"]) { signIn(u); expect(() => reprocessSurvey(s.id)).toThrow(/PAMO, an analyst or the volunteer/); }
+    // Another volunteer cannot reprocess it.
+    localStorage.setItem("cw_users", JSON.stringify(users().map((u) => (u.username === "maria.santos" ? { ...u, status: "approved" } : u))));
+    signIn("maria.santos"); expect(() => reprocessSurvey(s.id)).toThrow(/the volunteer who uploaded it/);
     expect(one(s.id).status).toBe("Failed");
+    signIn("volunteer1");
+    reprocessSurvey(s.id);
+    expect(one(s.id).status).toBe("Processing");
+    simulateFailure(s.id);
     signIn("analyst1");
     reprocessSurvey(s.id);
     expect(one(s.id).status).toBe("Processing");
@@ -596,6 +603,21 @@ describe("role guards", () => {
   test("a damaged surveys value reads as an empty list", () => {
     localStorage.setItem("cw_surveys", "{not json");
     expect(surveys()).toEqual([]);
+  });
+  test("the store assigns the tier and saves the automatic-check flags; caller flags are dropped (3.4.3, FR-24)", () => {
+    signIn("pamo1");
+    const base = { depthM: 6, crew: [], sourceKind: "sbps" as const, videos: [] };
+    const short = addSurvey({ ...SURVEYS[0], status: "Uploaded", details: { ...base, positionSource: "length", pathSource: "length", pathLengthM: 80, flags: ["made up"] } });
+    expect(short.tier).toBe("C");
+    expect(short.details!.flags).toEqual(["Path of 80 m is shorter than the 100 m minimum for tier B: kept at tier C"]);
+    const out = addSurvey({ ...SURVEYS[0], status: "Uploaded", details: { ...base, depthM: 40, endPoint: [7, 126], positionSource: "length", pathLengthM: 300 } });
+    expect(out).toMatchObject({ tier: "B", status: "Uploaded" }); // saved, not refused
+    expect(out.details!.flags).toEqual(["Depth of 40 m is outside the area's depth range (3 to 12 m)", "End point lies outside the area polygon"]);
+    // A public report from a staff account is not from a trained contributor: never tier A, even with a track and preset.
+    const pub = addSurvey({ ...SURVEYS[0], status: "Uploaded", source: "public", details: { ...SURVEYS[0].details!, sourceKind: "public" } });
+    expect(pub.tier).toBe("C");
+    expect(pub.details!.flags).toEqual(["Not from a trained account: kept at tier C"]);
+    expect(addSurvey({ ...SURVEYS[0], status: "Uploaded", details: { ...SURVEYS[0].details!, filmedMethod: "scuba" } }).tier).toBe("A"); // D6
   });
   test("40 planned sections of 100 m² make 2 tow segments (4,000 m²)", () => {
     signIn("pamo1");
